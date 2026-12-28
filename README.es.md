@@ -43,3 +43,15 @@ En ambos casos, la parte de Meta es la más lenta. Meta exige que toda herramien
 Use el panel, o pídaselo a su IA desde la carpeta de KeyReply: "cuando comenten GUIA, envía este enlace".
 
 El panel está en español e inglés: sigue el idioma del navegador y se puede cambiar en Configuración. Las funciones, los límites y los detalles técnicos están en el [README en inglés](README.md).
+
+## Privacidad
+
+Su base de datos guarda:
+
+- Sus reglas.
+- 30 días de actividad: quién recibió una respuesta, cuándo y el resultado.
+- Contactos: el ID y el usuario de Instagram de cada persona que escribió una palabra clave, la primera y la última vez, y las etiquetas que usted agregue. Un contacto se elimina 12 meses después de la última vez que escribió una palabra clave o tocó un botón, o cuando usted lo borra. Al borrarlo, su nombre también desaparece de la actividad.
+
+Nunca guarda lo que la gente escribe. La clave secreta de la app y el token se guardan cifrados.
+
+El CSV que descargue es una copia en su computadora: KeyReply no puede borrarla. Si alguien pide eliminar sus datos, quítelo también de sus copias.
