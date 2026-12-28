@@ -1,0 +1,54 @@
+# KeyReply
+
+Self-hosted Instagram keyword replies. One Cloudflare Worker, one D1 database, one queue, one Instagram account per install. Someone comments, messages or replies to a story with a keyword, and gets a DM through Meta's official API.
+
+People who install this may never have used a terminal. Explain each step in plain words and hand over one thing at a time.
+
+## Pick a skill
+
+| The person wants to | Skill |
+| --- | --- |
+| Install it or connect Instagram | `.claude/skills/setup-keyreply/SKILL.md` |
+| Create or change what it answers | `.claude/skills/manage-rules/SKILL.md` |
+| Find out why something was not answered | `.claude/skills/troubleshoot/SKILL.md` |
+
+## Secrets
+
+- Never ask for, print, read aloud or accept in chat: the app secret, the access token, `ADMIN_PASSWORD`, `ENCRYPTION_KEY`. The person types them into Cloudflare, the panel or `.env` themselves. Do not open `.env` or `.dev.vars`.
+- If one lands in the chat, tell them to replace it.
+- Do not create `.env.example`: the Deploy to Cloudflare button would ask for its values as secrets.
+
+## Commands
+
+```bash
+bun install
+bun test
+bun run typecheck
+bun run dev            # local, reads .dev.vars
+bun run deploy         # deploys, then applies database migrations
+bun run kr help        # manage a running install; needs KEYREPLY_URL and KEYREPLY_PASSWORD in .env
+```
+
+Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler, not `cf`: only Wrangler projects get the secrets prompt and the migration step from the deploy button.
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `src/index.tsx` | Routes, sign-in, JSON API, queue and cron entry points |
+| `src/process.ts` | Event to queued send, delivery, pauses, cleanup |
+| `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
+| `src/rules.ts` | Validation, matching and storage of rules |
+| `src/views.tsx`, `public/` | Panel and public pages. Works without JavaScript |
+| `test/fixtures/webhooks.json` | Real webhooks from Instagram, with personal data removed |
+
+## Rules that must not break
+
+- **Never send twice.** A send is taken (`queued` or `waiting` to `sending`) before calling Meta. Meta codes 1 and 2, 5xx and no answer mean "may have arrived": mark `unknown`, never retry.
+- **Only rate limits are retried**, and one pause applies to the whole queue. Put the job back with `send`, not `retry`: Queues discards a message after 100 retries.
+- **Save, then answer 200.** If saving or queueing fails, the webhook answers 500 so Meta delivers again.
+- **Never answer ourselves**: skip echoes and the account's own comments.
+- **The public reply goes out only after a confirmed DM.**
+- **Do not store or log what people write.**
+- Verify `X-Hub-Signature-256` over the raw body before parsing it.
+- Every change to `migrations/` is a new file, and works with the previous code: deploy runs before migrations.
