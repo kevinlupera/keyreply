@@ -57,7 +57,7 @@ function Panel({ title, current, account, problem, children }: Shell & { title: 
         <p class="account">{account ? `@${account}` : t("Not connected")}</p>
       </header>
       <main>
-        {problem && <p class="notice bad" role="alert">{saved(problem)} {t("Replies are stopped.")} <a href="/setup">{t("Connect again")}</a></p>}
+        {problem && <p class="notice bad" role="alert">{saved(problem)} {t("Replies are stopped.")} {t("Generate a new token in your Meta app (step 5) and paste it in Setup with the app secret.")} <a href="/setup#connect">{t("Connect again")}</a></p>}
         {children}
       </main>
     </Document>
@@ -373,8 +373,8 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
           <a class="button" href="/rules/new">{t("Create a rule")}</a>
         </section>
       )}
-      <section class="sheet">
-        <details open={!account || Boolean(error)}>
+      <section class="sheet" id="connect">
+        <details open={!account || Boolean(error || shell.problem)}>
           <summary><h2>{t(account ? "Connect again" : "Create your Meta app")}</h2></summary>
           <p>{t("Instagram asks every reply tool to run on a Meta app. This one is yours, so nobody else can read your messages. You do not need App Review for an account you own.")}</p>
           <p><b>{t("Already created it?")}</b> {t("Go straight to step 5 and paste the app secret and the token.")}</p>

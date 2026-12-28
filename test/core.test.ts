@@ -165,3 +165,51 @@ describe("delivery", () => {
     expect(t.sends().map((send) => [send.person_id, send.status])).toEqual([["a", "unknown"]]);
   });
 });
+
+describe("hourly connection check", () => {
+  const rejected = () => ({ error: { code: 190, message: "Invalid OAuth access token" } });
+  const hourly = () => worker.scheduled({} as any, t.env);
+  const panel = async () => (await t.admin("/")).text();
+
+  test("warns about a rejected token before any reply fails, with the step to reconnect", async () => {
+    t.answer = rejected;
+    await hourly();
+    expect(t.calls).toMatchObject([{ method: "GET", path: `/${ACCOUNT}`, auth: `Bearer ${TOKEN}` }]);
+    const page = await panel();
+    expect(page).toContain("Instagram rejected the access token");
+    expect(page).toContain("Generate a new token in your Meta app (step 5)");
+    expect(page).toContain('href="/setup#connect"');
+    expect(await (await t.admin("/setup")).text()).toContain('<details open=""');
+    expect((await (await t.json("/api/status")).json() as any).problem).toBe("Instagram rejected the access token.");
+  });
+  const unclear: [string, () => unknown][] = [
+    ["no network", () => { throw new Error("offline"); }],
+    ["a server error", () => new Response("Bad gateway", { status: 502 })],
+    ["a server error that names the token", () => Response.json(rejected(), { status: 500 })],
+    ["an error marked as temporary", () => ({ error: { code: 190, is_transient: true } })],
+    ["an unknown error", () => ({ error: { code: 2 } })],
+    ["a rate limit", () => ({ error: { code: 4 } })],
+  ];
+  test.each(unclear)("%s neither raises nor clears the warning", async (_, answer) => {
+    t.answer = answer;
+    await hourly();
+    expect(await panel()).not.toContain("rejected the access token");
+    t.answer = rejected;
+    await hourly();
+    t.answer = answer;
+    await hourly();
+    expect(await panel()).toContain("rejected the access token");
+  });
+  test("the warning goes away once Instagram accepts the token again", async () => {
+    t.answer = rejected;
+    await hourly();
+    t.answer = () => ({ id: ACCOUNT });
+    await hourly();
+    expect(await panel()).not.toContain("rejected the access token");
+  });
+  test("does not call Instagram before it is connected", async () => {
+    t = await setup({ connected: false });
+    await hourly();
+    expect(t.calls).toEqual([]);
+  });
+});

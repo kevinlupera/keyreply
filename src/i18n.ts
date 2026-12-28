@@ -12,6 +12,7 @@ const es = {
   "Not connected": "Sin conectar",
   "Replies are stopped.": "Las respuestas están detenidas.",
   "Connect again": "Conectar de nuevo",
+  "Generate a new token in your Meta app (step 5) and paste it in Setup with the app secret.": "Genere un token nuevo en su app de Meta (paso 5) y péguelo en Configuración junto con la clave secreta.",
   "Your message": "Su mensaje",
   "Anything": "Cualquier texto",
   "Cancel": "Cancelar",

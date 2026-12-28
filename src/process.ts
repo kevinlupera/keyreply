@@ -1,6 +1,6 @@
 import { continuesAlone, nextMessage } from "./flow";
 import type { Text } from "./i18n";
-import { type Content, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply } from "./meta";
+import { type Content, TOKEN_REJECTED, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply, tokenAccepted } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
 
@@ -210,6 +210,15 @@ async function advance(env: Env, rule: Rule, send: Send): Promise<void> {
   if (step && continuesAlone(step)) await follow(env, rule, send, "next", "flow", send.window_at);
 }
 
+// So the panel says the token stopped working before someone is left without an answer. A token that works
+// again also takes the warning down.
+async function checkConnection(env: Env): Promise<void> {
+  const connection = await loadConnection(env);
+  if (!connection) return;
+  const accepted = await tokenAccepted(connection);
+  if (accepted !== null) await setSetting(env, "connection_error", accepted ? null : TOKEN_REJECTED);
+}
+
 export async function housekeeping(env: Env): Promise<void> {
   const now = Date.now();
   await env.DB.batch([
@@ -225,4 +234,5 @@ export async function housekeeping(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM session WHERE expiresAt < ?").bind(new Date(now).toISOString()),
     env.DB.prepare("DELETE FROM rateLimit WHERE lastRequest < ?").bind(now - DAY),
   ]);
+  await checkConnection(env);
 }
