@@ -2,7 +2,7 @@ import { raw } from "hono/html";
 import { type Child, createContext, useContext } from "hono/jsx";
 import type { Contact, Filter } from "./contacts";
 import { LANGUAGES, type Language, type Message, type Text, type Vars, template, translate, translateSaved } from "./i18n";
-import type { Stats } from "./stats";
+import type { RuleNumbers, Stats } from "./stats";
 import type { Flow } from "./flow";
 import type { Rule, RuleErrors, RuleInput, Trigger } from "./rules";
 
@@ -137,12 +137,25 @@ function Field({ name, label, hint, error, children }: { name: string; label: st
 const described = (name: string, error?: string) => ({ "aria-describedby": `${name}-hint${error ? ` ${name}-error` : ""}`, "aria-invalid": error ? ("true" as const) : undefined });
 
 type Media = { id: string; caption: string; image: string | null }[];
-export function RuleForm({ rule, id, errors, media, ...shell }: Shell & { rule: Partial<RuleInput>; id?: number; errors: RuleErrors; media: Media }) {
+const Numbers = ({ numbers: { sent, people, linked, clicked, failed } }: { numbers: RuleNumbers }) => (
+  <section class="sheet">
+    <h2>{t("Last 30 days")}</h2>
+    <dl class="numbers">
+      <div><dt>{t("Messages sent")}</dt><dd>{num(sent)}</dd></div>
+      <div><dt>{t("People")}</dt><dd>{num(people)}</dd></div>
+      {linked > 0 && <div><dt>{t("Opened a link")}</dt><dd>{`${num(clicked)} (${Math.round((clicked / linked) * 100)}%)`}</dd></div>}
+      {failed > 0 && <div><dt>{t("Not delivered")}</dt><dd>{num(failed)}</dd></div>}
+    </dl>
+  </section>
+);
+
+export function RuleForm({ rule, id, errors, media, numbers, ...shell }: Shell & { rule: Partial<RuleInput>; id?: number; errors: RuleErrors; media: Media; numbers?: RuleNumbers }) {
   const posts = rule.mediaId && !media.some((item) => item.id === rule.mediaId) ? [{ id: rule.mediaId, caption: t("The post chosen before"), image: null }, ...media] : media;
   return (
     <Panel title={t(id ? "Edit rule" : "New rule")} current="/rules" {...shell}>
       <h1>{t(id ? "Edit rule" : "New rule")}</h1>
       {Object.keys(errors).length > 0 && <p class="notice bad" role="alert">{t("The rule was not saved. Fix the fields marked below.")}</p>}
+      {numbers && numbers.sent + numbers.failed > 0 && <Numbers numbers={numbers} />}
       <div class="editor">
         <form method="post" action={id ? `/rules/${id}` : "/rules"} class="sheet" data-rule-form data-anything={t("Anything")}>
           <Field name="keywords" label={t("When someone writes")} hint={t("Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.")} error={errors.keywords}>
@@ -457,8 +470,8 @@ const Copy = ({ id, label, value }: { id: string; label: string; value: string }
   </div>
 );
 
-type SetupProps = Shell & { origin: string; error?: Message; contactEmail?: string; verifyToken: string; lastEventAt: number };
-export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventAt, ...shell }: SetupProps) {
+type SetupProps = Shell & { origin: string; error?: Message; contactEmail?: string; verifyToken: string; lastEventAt: number; countsLinks: boolean };
+export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventAt, countsLinks, ...shell }: SetupProps) {
   const { account } = shell;
   const form = (
     <form method="post" action="/setup/connect" class="connect" autocomplete="off">
@@ -533,6 +546,16 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
           </details>
         </details>
       </section>
+      {account && (
+        <section class="sheet">
+          <h2>{t("Count who opens your links")}</h2>
+          <p>{t("Links in your buttons pass through this address first, so people may see it instead of yours. It starts with the next message sent.")}</p>
+          <form method="post" action="/setup/links">
+            <input type="hidden" name="on" value={countsLinks ? "" : "yes"} />
+            <button class="button quiet">{t(countsLinks ? "Stop counting" : "Start counting")}</button>
+          </form>
+        </section>
+      )}
       <LanguageLinks path="/setup" />
       <form method="post" action="/logout"><button class="button quiet">{t("Sign out")}</button></form>
       {account && (
@@ -555,21 +578,21 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
 const EDITOR_TEXTS = [
   "1 hour", "{count} hours", "{count} sent", "{count} tapped", "A button goes nowhere. Connect it or remove it.", "Add button", "Add step", "After", "Also reply in public",
   "Any post", "Button", "Button text", "Close", "Comments", "Connect the first message.", "Connected", "Continues the flow", "Delete step", "Direct messages", "Done", "Empty message", "End",
-  "How it would look", "How long", "Instagram only allows messages within 24 hours of their last reply.", "Link", "Loose step: connect it or delete it.",
-  "May not arrive: first the person has to tap a button.", "Message", "New flow", "No caption", "Opens a link", "Remove button", "Remove connection", "Send a message", "Sent! Check your messages.",
-  "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "That would go around forever.",
+  "How it would look", "How long", "Last 30 days", "Instagram only allows messages within 24 hours of their last reply.", "Link", "Loose step: connect it or delete it.",
+  "May not arrive: first the person has to tap a button.", "Message", "Messages sent", "New flow", "No caption", "Not delivered", "Opened a link", "Opened the link: {count}", "Opens a link", "People", "People: {count}", "Remove button", "Remove connection", "Send a message", "Sent! Check your messages.",
+  "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "Tapped a button", "That would go around forever.",
   "The flow was not saved. Fix the steps marked in red.", "The link must start with https://", "Then", "Wait", "When someone writes", "When tapped", "When they write", "Where", "Which post",
   "Write the button text.", "Write the message.",
   "Check if they follow you", "Condition", "Connect both Yes and No.", "Does not follow", "Follows", "Follows you?", "Instagram cannot tell yet: without a button before this, they take No.",
   "Instagram only says if someone follows you after they have written to you or tapped a button. If it does not say, they take the No path. After a comment, ask with a button first.", "No", "Yes",
 ] satisfies Text[];
 
-type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; arrange: boolean; unsaved: boolean; error?: Text };
-export function FlowPage({ rule, id, media, counts, arrange, unsaved, error }: FlowPageProps) {
+type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; numbers: RuleNumbers; arrange: boolean; unsaved: boolean; error?: Text };
+export function FlowPage({ rule, id, media, counts, numbers, arrange, unsaved, error }: FlowPageProps) {
   const known = !rule.mediaId || media.some((item) => item.id === rule.mediaId);
   const data = {
     rule: { keywords: rule.keywords?.join(", ") ?? "", triggers: rule.triggers ?? ["comment"], publicReply: rule.publicReply ?? "", mediaId: rule.mediaId ?? "" },
-    flow: rule.flow, counts, arrange, unsaved, error,
+    flow: rule.flow, counts, numbers, arrange, unsaved, error,
     media: [...(known ? [] : [{ id: rule.mediaId, caption: t("The post chosen before") }]), ...media.map(({ id, caption }) => ({ id, caption }))],
     texts: Object.fromEntries([...EDITOR_TEXTS, ...(error ? [error] : [])].map((text) => [text, template(useContext(PageLanguage), text)])),
   };
@@ -664,6 +687,7 @@ export function LegalPage({ page, account, email }: { page: "privacy" | "terms" 
         <p>{t("{owner} uses this service to answer Instagram comments, messages and story replies that contain certain keywords.", { owner })}</p>
         <h2>{t("What it keeps")}</h2>
         <p>{t("When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. Some replies depend on whether you follow the account, which is then asked to Instagram. The record of each reply is deleted after 30 days. Your user ID, username, the dates you first and last wrote a keyword or tapped a button, and any tags the owner adds are kept as a contact until 12 months pass without you doing either.")}</p>
+        <p>{t("It may also store when you first opened a link it sent you.")}</p>
         <h2>{t("Who can see it")}</h2>
         <p>{t("Only {owner}. The data stays in their Cloudflare account. It is not sold, shared or used for advertising. Replies are sent through Meta's official API.", { owner })}</p>
         <h2>{t("Your data")}</h2>

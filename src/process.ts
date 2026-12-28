@@ -1,6 +1,7 @@
 import { KEEP_CONTACTS, saveContacts, touchContact } from "./contacts";
 import { continuesAlone, nextStop } from "./flow";
 import type { Text } from "./i18n";
+import { countLinks } from "./links";
 import { type Content, TOKEN_REJECTED, type Tap, parseEvents, parseTaps, parseWriters, readFollow, readOutcome, sendPublicReply, sendReply, tokenAccepted } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
@@ -211,6 +212,7 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   const content = contentOf(rule, send);
   if (!content) return fail("The flow changed before this step.");
 
+  await countLinks(env, send, content);
   const outcome = readOutcome(await sendReply(connection, content, { personId: send.person_id, commentId: send.comment_id }));
   await finish(outcome.status, outcome.reason ?? note);
   if (outcome.reconnect) await setSetting(env, "connection_error", outcome.reason);

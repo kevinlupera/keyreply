@@ -25,6 +25,19 @@ export function countDays(slots: Count[], now: number, timeZone: string): Stats[
   return [...days].map(([name, sent]) => ({ day: name, sent }));
 }
 
+// What one rule did. Old rows are deleted after 30 days, so this always covers the last 30.
+export interface RuleNumbers { sent: number; people: number; tapped: number; linked: number; clicked: number; failed: number }
+export async function ruleNumbers(env: Env, ruleId: number): Promise<RuleNumbers> {
+  return (await env.DB.prepare(
+    `SELECT COUNT(CASE WHEN status = 'sent' THEN 1 END) AS sent, COUNT(DISTINCT CASE WHEN status = 'sent' THEN person_id END) AS people,
+       COUNT(DISTINCT CASE WHEN kind = 'tap' THEN person_id END) AS tapped,
+       COUNT(DISTINCT CASE WHEN status = 'sent' AND clicked_at IS NOT NULL THEN person_id END) AS linked,
+       COUNT(DISTINCT CASE WHEN status = 'sent' AND clicked_at > 0 THEN person_id END) AS clicked,
+       COUNT(CASE WHEN status = 'failed' THEN 1 END) AS failed
+     FROM sends WHERE rule_id = ?`,
+  ).bind(ruleId).first<RuleNumbers>())!;
+}
+
 export async function loadStats(env: Env, timeZone: string, now = Date.now()): Promise<Stats> {
   const since = now - (DAYS + 1) * 24 * 60 * 60_000;
   const query = (sql: string) => env.DB.prepare(sql).bind(since);

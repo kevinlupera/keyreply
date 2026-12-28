@@ -51,6 +51,8 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 - Listens on every post or just one.
 - Waits and tries again when Instagram asks to slow down.
 - Shows replies by day, rule and place, and why something failed.
+- Shows how many people each rule reached and, in a flow, how many tapped each button.
+- Counts who opens your links, if you turn it on in Setup. Those links pass through your KeyReply address first.
 - Keeps a list of the people who wrote a keyword, lets you tag them and exports it as CSV.
 - Works in English and Spanish. It follows the browser, and you can change it in Setup.
 
@@ -68,7 +70,7 @@ It does not have an inbox, AI answers or several accounts per install.
 Your database keeps:
 
 - Your rules.
-- 30 days of activity: who got a reply, when and the result.
+- 30 days of activity: who got a reply, when, the result and, if you count links, when they first opened one.
 - Contacts: the Instagram ID and username of each person who wrote a keyword, the first and last time, and the tags you add. A contact is removed 12 months after the last time they wrote a keyword or tapped a button, or when you delete it. Deleting a contact also removes their name from the activity.
 
 It never stores what people write. Your app secret and token are encrypted.
