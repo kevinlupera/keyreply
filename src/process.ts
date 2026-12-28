@@ -126,6 +126,8 @@ export async function housekeeping(env: Env): Promise<void> {
     env.DB.prepare("UPDATE sends SET status = 'unknown', reason = 'KeyReply was interrupted while sending. It may have arrived.' WHERE status = 'sending' AND updated_at < ?").bind(now - 20 * MINUTE),
     env.DB.prepare("UPDATE sends SET status = 'failed', reason = 'It waited too long to be sent.' WHERE status IN ('queued', 'waiting') AND created_at < ?").bind(now - 4 * DAY),
     env.DB.prepare("DELETE FROM sends WHERE created_at < ?").bind(now - 30 * DAY),
+  ]);
+  await env.DB.batch([
     // Expired sessions, and the addresses that sign-in limits keep.
     env.DB.prepare("DELETE FROM session WHERE expiresAt < ?").bind(new Date(now).toISOString()),
     env.DB.prepare("DELETE FROM rateLimit WHERE lastRequest < ?").bind(now - DAY),

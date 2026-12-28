@@ -39,7 +39,7 @@ test("wrong email and wrong password look the same", async () => {
 });
 test("never sends the owner to another site after signing in", async () => {
   await t.claim();
-  for (const next of ["https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)"]) {
+  for (const next of ["https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)", "/.//evil.test", `/.//${new URL(ORIGIN).host}//evil.test`, "/x/..//evil.test"]) {
     t.sqlite.exec("DELETE FROM rateLimit");
     const location = (await login({ next })).headers.get("location")!;
     expect(new URL(location, ORIGIN).origin).toBe(ORIGIN);
@@ -108,4 +108,27 @@ test("the hourly job forgets expired sessions and old addresses, not live ones",
   t.sqlite.exec("UPDATE session SET expiresAt = '2020-01-01T00:00:00.000Z'");
   await worker.scheduled({} as any, t.env);
   expect(count("session")).toBe(0);
+});
+test("the database itself refuses a second owner or a second password", async () => {
+  await t.claim();
+  const copy = (table: string, columns: string) => () => t.sqlite.exec(`INSERT INTO "${table}" SELECT ${columns} FROM "${table}"`);
+  expect(copy("user", "'other', name, 'other@x.com', emailVerified, image, createdAt, updatedAt")).toThrow("UNIQUE");
+  expect(copy("account", "'other', accountId, providerId, userId, accessToken, refreshToken, idToken, accessTokenExpiresAt, refreshTokenExpiresAt, scope, password, createdAt, updatedAt")).toThrow("UNIQUE");
+});
+test("recovery ends sessions after changing the password, not before", async () => {
+  await t.claim();
+  const order: string[] = [];
+  const prepare = t.env.DB.prepare;
+  t.env.DB.prepare = (sql: string) => {
+    const [, step] = sql.match(/^(update "account"|delete from "session")/i) ?? [];
+    if (step) order.push(step.toLowerCase());
+    return prepare(sql);
+  };
+  await t.claim({ password: "another long password" });
+  expect(order).toEqual(['update "account"', 'delete from "session"']);
+});
+test("the hourly job still cleans activity if the account tables are missing", async () => {
+  t.sqlite.exec('DROP TABLE session; DROP TABLE rateLimit; INSERT INTO sends (event_id, kind, person_id, created_at, updated_at) VALUES ("old", "comment", "p", 0, 0)'.replaceAll('"', "'"));
+  await worker.scheduled({} as any, t.env).catch(() => {});
+  expect(t.sends()).toEqual([]);
 });

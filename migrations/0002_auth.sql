@@ -7,3 +7,6 @@ create table "rateLimit" ("id" text not null primary key, "key" text not null un
 create index "session_userId_idx" on "session" ("userId");
 create index "account_userId_idx" on "account" ("userId");
 create index "verification_identifier_idx" on "verification" ("identifier");
+-- KeyReply has one owner. The database enforces it, so two claims at the same moment cannot create two.
+create unique index "user_only_one" on "user" (("id" is not null));
+create unique index "account_one_per_provider" on "account" ("userId", "providerId");

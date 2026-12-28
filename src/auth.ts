@@ -19,15 +19,15 @@ const owner = (env: Env) => ({
         const email = ctx.body.email.toLowerCase();
         const hash = await password.hash(ctx.body.password);
         const [current] = await internalAdapter.listUsers(1);
-        if (current) {
-          await internalAdapter.updateUser(current.id, { email });
-          await internalAdapter.deleteUserSessions(current.id);
-        }
+        if (current) await internalAdapter.updateUser(current.id, { email });
         const user = current ?? (await internalAdapter.createUser({ email, name: "Owner", emailVerified: true }, { method: "email-password" }));
         // Checked apart from the user: D1 has no transactions here, so a first try may have stopped halfway.
         const hasPassword = (await internalAdapter.findAccounts(user.id)).some((account) => account.providerId === "credential");
         if (hasPassword) await internalAdapter.updatePassword(user.id, hash);
         else await internalAdapter.linkAccount({ userId: user.id, accountId: user.id, providerId: "credential", password: hash });
+        // Last, so a session opened with the old password during the change ends too.
+        // ponytail: one opened in the same milliseconds can survive. Recover again, or sign out from it, to end it.
+        await internalAdapter.deleteUserSessions(user.id);
         return ctx.json({ ok: true });
       },
     ),

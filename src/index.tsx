@@ -79,7 +79,8 @@ app.all("/api/auth/*", (c) => createAuth(c.env, new URL(c.req.url).origin).handl
 function safePath(c: Context, path: unknown): string {
   const { origin } = new URL(c.req.url);
   const url = typeof path === "string" && URL.canParse(path, origin) ? new URL(path, origin) : null;
-  return url?.origin === origin ? url.pathname + url.search : "/";
+  // "/.//evil.test" is on this site until it becomes "//evil.test", which browsers read as another one.
+  return url?.origin === origin && !url.pathname.startsWith("//") ? url.pathname + url.search : "/";
 }
 function withCookies(c: Context, location: string, from: Response) {
   for (const cookie of from.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
@@ -120,7 +121,9 @@ app.post("/logout", async (c) => withCookies(c, "/login", await authPost(c.env, 
 
 // Scripts and agents use the admin password; people use their account.
 app.use("/api/*", async (c, next) => {
-  const { success } = await c.env.API_LIMIT.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  // One IPv6 connection owns a whole /64, so count that instead of the single address.
+  const { success } = await c.env.API_LIMIT.limit({ key: ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip });
   return success ? next() : c.json({ error: TOO_MANY }, 429);
 });
 app.use("/api/*", basicAuth({
