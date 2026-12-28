@@ -27,7 +27,7 @@ Abra Claude Code, u otro agente de IA que pueda usar su computadora, y pegue est
 Instala KeyReply por mí. Lee https://raw.githubusercontent.com/kevinlupera/keyreply/main/INSTALL.md y síguelo paso a paso, en español.
 ```
 
-La IA hace la parte técnica y le avisa cuándo hacer clic. Usted inicia sesión, aprueba y pega dos valores. Nunca pegue contraseñas ni tokens en el chat.
+La IA hace la parte técnica, crea su app de Meta con el [servidor MCP oficial de Meta](https://developers.facebook.com/documentation/mcp/devtools-mcp) si su agente lo admite, y le avisa cuándo hacer clic. Usted inicia sesión, aprueba y pega dos valores. Nunca pegue contraseñas ni tokens en el chat.
 
 ### O hágalo usted, sin terminal
 
@@ -39,6 +39,8 @@ La IA hace la parte técnica y le avisa cuándo hacer clic. Usted inicia sesión
 En ambos casos, la parte de Meta es la más lenta. Meta exige que toda herramienta de respuestas use una app, y esta es suya. No necesita App Review para su propia cuenta.
 
 ## Cambiar lo que responde
+
+La carpeta funciona con cualquier agente de IA que lea `AGENTS.md` y `.agents/skills`, como Claude Code, Codex, Cursor u OpenCode.
 
 Use el panel, o pídaselo a su IA desde la carpeta de KeyReply: "cuando comenten GUIA, envía este enlace".
 

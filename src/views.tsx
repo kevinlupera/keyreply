@@ -513,6 +513,14 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
               <p>{rich("Open {link} and choose Create app. Pick the use case Manage messaging & content on Instagram, and link your business portfolio.", {
                 link: <a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">developers.facebook.com/apps</a>,
               })}</p>
+              <details>
+                <summary>{t("Or let your AI create it")}</summary>
+                <p>{rich("Claude, ChatGPT, Cursor and others can do this step through Meta's official MCP server. Add this address to your AI ({guide}), sign in to Meta and send it the request below.", {
+                  guide: <a href="https://developers.facebook.com/documentation/mcp/connect-an-mcp-client" target="_blank" rel="noreferrer">{t("how to add it")}</a>,
+                })}</p>
+                <Copy id="mcp" label={t("Address of Meta's server")} value="https://mcp.facebook.com/devtools" />
+                <Copy id="mcp-request" label={t("Request for your AI")} value={t("Create a Meta app for me with Meta's MCP server. Use the business portfolio that has my Instagram account and add the use case INSTAGRAM_BUSINESS. Ask me for the name and the contact email, and wait for my yes before each change. At the end, give me the link to App settings, Basic. Never ask me for the app secret or a token.")} />
+              </details>
             </li>
             <li>
               <h3>{t("Copy the app secret")}</h3>

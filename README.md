@@ -27,7 +27,7 @@ Open Claude Code, or another AI agent that can use your computer, and paste this
 Install KeyReply for me. Read https://raw.githubusercontent.com/kevinlupera/keyreply/main/INSTALL.md and follow it step by step.
 ```
 
-It does the technical work and tells you when to click. You sign in, approve and paste two values. Never paste passwords or tokens in the chat.
+It does the technical work, creates your Meta app through [Meta's official MCP server](https://developers.facebook.com/documentation/mcp/devtools-mcp) if your agent supports it, and tells you when to click. You sign in, approve and paste two values. Never paste passwords or tokens in the chat.
 
 ### Or do it yourself, without a terminal
 
@@ -39,6 +39,8 @@ It does the technical work and tells you when to click. You sign in, approve and
 Either way, the Meta part is the slow one. Meta requires every reply tool to run on an app, and this one is yours. You do not need App Review for your own account.
 
 ## Change what it answers
+
+The folder works with any AI agent that reads `AGENTS.md` and `.agents/skills`, such as Claude Code, Codex, Cursor or OpenCode.
 
 Use the panel, or ask your AI from the KeyReply folder: "when someone comments GUIDE, send them this link".
 
