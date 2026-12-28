@@ -8,7 +8,7 @@ It runs on your Cloudflare account through Meta's official API. No contact limit
 
 [See it in action](https://kevinlupera.github.io/keyreply/) | [Leer en español](README.es.md)
 
-![The flow editor: a keyword leads to a question, a condition that checks whether the person follows the account, and a different guide for each answer, with how many people took each path](docs/flow-en.webp)
+![Building a flow in the panel: a keyword, a question with two buttons and a different answer for each. Then the same flow 30 days later, with how many people tapped each button and opened the link](docs/demo-en.gif)
 
 ## What you need
 
@@ -62,7 +62,7 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 
 <img src="docs/activity-en.webp" width="300" alt="The Activity page on a phone: replies sent per day over 30 days, and replies by rule">
 
-The screenshots show sample data.
+The animation and the screenshot show sample data.
 
 It does not have an inbox, AI answers or several accounts per install.
 

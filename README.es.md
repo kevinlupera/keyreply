@@ -8,7 +8,7 @@ Funciona en su cuenta de Cloudflare con la API oficial de Meta. Sin límite de c
 
 [Véalo en acción](https://kevinlupera.github.io/keyreply/es/) | [Read in English](README.md)
 
-![El editor de flows: una palabra clave lleva a una pregunta, una condición que revisa si la persona sigue la cuenta y una guía distinta para cada respuesta, con cuánta gente tomó cada camino](docs/flow-es.webp)
+![Armado de un flow en el panel: una palabra clave, una pregunta con dos botones y una respuesta distinta para cada uno. Luego el mismo flow 30 días después, con cuánta gente tocó cada botón y abrió el enlace](docs/demo-es.gif)
 
 ## Qué necesita
 
@@ -50,7 +50,7 @@ El panel está en español e inglés: sigue el idioma del navegador y se puede c
 
 <img src="docs/activity-es.webp" width="300" alt="La página de Actividad en un teléfono: respuestas enviadas por día durante 30 días y respuestas por regla">
 
-Las capturas muestran datos de ejemplo.
+La animación y la captura muestran datos de ejemplo.
 
 ## Cómo funciona
 
