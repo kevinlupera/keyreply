@@ -269,6 +269,7 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
         <details open={!account || Boolean(error)}>
           <summary><h2>{account ? "Connect again" : "Create your Meta app"}</h2></summary>
           <p>Instagram asks every reply tool to run on a Meta app. This one is yours, so nobody else can read your messages. You do not need App Review for an account you own.</p>
+          <p><b>Already created it?</b> Go straight to step 5 and paste the app secret and the token.</p>
           <ol class="steps">
             <li>
               <h3>Create the app</h3>
