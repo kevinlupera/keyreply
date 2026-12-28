@@ -227,6 +227,18 @@ describe("do they follow the account", () => {
     await t.drain();
     expect(texts()).toEqual(["Want the guide?", "Here is the guide"]);
   });
+  test("nothing is asked or sent for a contact deleted while this was waiting on Instagram", async () => {
+    instagram(() => {
+      t.sqlite.exec("UPDATE sends SET person_id = ''"); // what deleting the contact does to a row being sent
+      return { error: { code: 4 } };
+    });
+    await upToTheCheck();
+    t.calls.length = 0;
+    later(1);
+    await t.drain();
+    expect(t.calls).toEqual([]);
+    expect(t.sends()[1]).toMatchObject({ status: "stopped", reason: "The contact was deleted." });
+  });
   test("a wait before or after the condition: asked when its time comes", async () => {
     let follower = false;
     instagram(() => ({ is_user_follow_business: follower }));

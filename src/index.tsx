@@ -6,15 +6,16 @@ import type { Child } from "hono/jsx";
 import { languageDetector } from "hono/language";
 import { secureHeaders } from "hono/secure-headers";
 import { authPost, createAuth, hasOwner } from "./auth";
+import { PAGE_SIZE, addTags, allContacts, deleteContact, getContact, listContacts, listTags, removeTag, toCsv } from "./contacts";
 import { safeEqual, validSignature } from "./crypto";
-import { LANGUAGES, type Language, type Message, type Text } from "./i18n";
+import { LANGUAGES, type Language, type Message, type Text, translate } from "./i18n";
 import type { Flow } from "./flow";
 import { connect, disconnect, recentMedia, subscribe } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
 import { loadStats } from "./stats";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
-import { ActivityPage, ClaimPage, FlowPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
+import { ActivityPage, ClaimPage, ContactPage, ContactsPage, FlowPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -246,6 +247,49 @@ app.get("/activity", async (c) => {
   );
 });
 
+const contactFilter = (c: Context<App>) => ({ tag: c.req.query("tag") ?? "", search: c.req.query("q") ?? "" });
+async function panelAccount(c: Context<App>) {
+  return { account: (await loadConnection(c.env))?.username, problem: await problem(c.env) };
+}
+app.get("/contacts", async (c) => {
+  const filter = contactFilter(c);
+  const current = Math.min(1_000_000, Math.max(1, Math.trunc(Number(c.req.query("page"))) || 1));
+  const { contacts, total } = await listContacts(c.env, filter, current);
+  return page(c,
+    <ContactsPage {...await panelAccount(c)} contacts={contacts} total={total} filter={filter} tags={await listTags(c.env)} page={current} pages={Math.ceil(total / PAGE_SIZE)} />,
+  );
+});
+app.get("/contacts.csv", async (c) => {
+  const language = (c.get("language" as never) as Language | undefined) ?? "en";
+  const header = (["Username", "Instagram ID", "Tags", "First time", "Last time"] satisfies Text[]).map((text) => translate(language, text));
+  c.header("Content-Type", "text/csv; charset=utf-8");
+  c.header("Content-Disposition", `attachment; filename="keyreply-contacts-${new Date().toISOString().slice(0, 10)}.csv"`);
+  return c.body(toCsv(header, await allContacts(c.env, contactFilter(c))));
+});
+
+const contactPath = (personId: string) => `/contacts/${encodeURIComponent(personId)}`;
+async function showContact(c: Context<App>, personId: string, error?: Text, typed?: string) {
+  const contact = await getContact(c.env, personId);
+  if (!contact) return c.notFound();
+  return page(c, <ContactPage {...await panelAccount(c)} contact={contact} tags={await listTags(c.env)} error={error} typed={typed} />, error ? 422 : 200);
+}
+app.get("/contacts/:id", (c) => showContact(c, c.req.param("id")));
+app.post("/contacts/:id/tags", async (c) => {
+  const id = c.req.param("id");
+  const typed = String((await c.req.parseBody()).tags ?? "");
+  const error = await addTags(c.env, id, typed);
+  return error ? showContact(c, id, error, typed) : c.redirect(contactPath(id), 303);
+});
+app.post("/contacts/:id/untag", async (c) => {
+  const id = c.req.param("id");
+  await removeTag(c.env, id, String((await c.req.parseBody()).tag ?? ""));
+  return c.redirect(contactPath(id), 303);
+});
+app.post("/contacts/:id/delete", async (c) => {
+  await deleteContact(c.env, c.req.param("id"));
+  return c.redirect("/contacts", 303);
+});
+
 async function showSetup(c: Context<App>, error?: Message, contactEmail?: string) {
   const connection = await loadConnection(c.env);
   return page(c,
@@ -268,7 +312,7 @@ app.post("/setup/erase", async (c) => {
   if ((await c.req.parseBody()).confirm !== "yes") return showSetup(c, { text: "Tick the box to confirm before erasing." });
   const connection = await loadConnection(c.env);
   if (connection) await disconnect(connection);
-  await c.env.DB.batch(["sends", "rules", "settings"].map((table) => c.env.DB.prepare(`DELETE FROM ${table}`)));
+  await c.env.DB.batch(["contact_tags", "contacts", "sends", "rules", "settings"].map((table) => c.env.DB.prepare(`DELETE FROM ${table}`)));
   return c.redirect("/setup", 303);
 });
 

@@ -43,6 +43,7 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 | `public/flow.js`, `public/flow.css` | The flow editor. The only part of the panel that needs JavaScript |
 | `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
 | `src/rules.ts` | Validation, matching and storage of rules |
+| `src/contacts.ts` | People who wrote a keyword, their tags, and the CSV |
 | `src/i18n.ts` | Spanish for every text in the panel; the English text is the key |
 | `src/views.tsx`, `public/` | Panel and public pages. Works without JavaScript |
 | `test/fixtures/webhooks.json` | Real webhooks from Instagram, with personal data removed |

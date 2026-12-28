@@ -125,6 +125,7 @@ export function sendPublicReply(connection: Connection, commentId: string, messa
 }
 
 const reason = (text: Text): string => text;
+export const TOKEN_REJECTED = reason("Instagram rejected the access token.");
 export type Outcome = { status: "sent" | "waiting" | "unknown" | "failed"; reason: string | null; reconnect?: boolean };
 
 // App, user, Page and account limits, plus the private-replies cap.
@@ -142,8 +143,16 @@ export function readOutcome({ status, body }: Result): Outcome {
   if (!body.error || status >= 500 || code === 1 || code === 2) {
     return { status: "unknown", reason: reason("Instagram did not confirm this one. It may have arrived, so it was not sent again.") };
   }
-  if (code === 190) return { status: "failed", reason: reason("Instagram rejected the access token."), reconnect: true };
+  if (code === 190) return { status: "failed", reason: TOKEN_REJECTED, reconnect: true };
   return { status: "failed", reason: `Instagram said: ${String(message ?? "unknown error").slice(0, 200)} (code ${code})` };
+}
+
+// Reads the account, to learn about a rejected token before a reply fails. null means Instagram gave no clear
+// answer (no network, a server error, a limit), which says nothing about the token.
+export async function tokenAccepted({ accountId, token }: Connection): Promise<boolean | null> {
+  const { status, body } = await graph(token, `/${accountId}`, { query: { fields: "id" } });
+  if (status === 200 && body.id) return true;
+  return status < 500 && body.error?.code === 190 && !body.error.is_transient ? false : null;
 }
 
 export async function recentMedia(connection: Connection): Promise<{ id: string; caption: string; image: string | null }[]> {
