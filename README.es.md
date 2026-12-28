@@ -19,13 +19,27 @@ Funciona en su cuenta de Cloudflare con la API oficial de Meta. Sin límite de c
 
 ## Instalación
 
+### Pídaselo a su IA
+
+Abra Claude Code, u otro agente de IA que pueda usar su computadora, y pegue esto:
+
+```text
+Instala KeyReply por mí. Lee https://raw.githubusercontent.com/kevinlupera/keyreply/main/INSTALL.md y síguelo paso a paso, en español.
+```
+
+La IA hace la parte técnica y le avisa cuándo hacer clic. Usted inicia sesión, aprueba y pega dos valores. Nunca pegue contraseñas ni tokens en el chat.
+
+### O hágalo usted, sin terminal
+
 1. **Pulse el botón de arriba.** Elija una contraseña de administrador y una clave de cifrado aleatoria. Guarde ambas.
 2. **Abra su nueva dirección** y cree su cuenta con esa contraseña de administrador. También la necesitará si olvida la suya.
 3. **Siga la página Setup.** Explica cómo crear su app de Meta, con las direcciones listas para copiar. Usted pega dos valores y KeyReply hace el resto.
 4. **Publique la app de Meta**, cree una regla y escriba la palabra clave desde otra cuenta.
 
-La parte de Meta es la más lenta. Meta exige que toda herramienta de respuestas use una app, y esta es suya. No necesita App Review para su propia cuenta.
+En ambos casos, la parte de Meta es la más lenta. Meta exige que toda herramienta de respuestas use una app, y esta es suya. No necesita App Review para su propia cuenta.
 
-**Con un agente de IA:** abra su copia en Claude Code o una herramienta similar y diga "instala esto". Nunca pegue contraseñas ni tokens en el chat.
+## Cambiar lo que responde
+
+Use el panel, o pídaselo a su IA desde la carpeta de KeyReply: "cuando comenten GUIA, envía este enlace".
 
 El panel está en inglés. Las funciones, los límites y los detalles técnicos están en el [README en inglés](README.md).

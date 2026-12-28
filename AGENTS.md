@@ -8,7 +8,7 @@ People who install this may never have used a terminal. Explain each step in pla
 
 | The person wants to | Skill |
 | --- | --- |
-| Install it or connect Instagram | `.claude/skills/setup-keyreply/SKILL.md` |
+| Install it or connect Instagram | `INSTALL.md` |
 | Create or change what it answers | `.claude/skills/manage-rules/SKILL.md` |
 | Find out why something was not answered | `.claude/skills/troubleshoot/SKILL.md` |
 
@@ -24,6 +24,7 @@ People who install this may never have used a terminal. Explain each step in pla
 bun install
 bun test
 bun run typecheck
+bun run setup          # install on Cloudflare; safe to repeat, never prints secrets
 bun run dev            # local, reads .dev.vars
 bun run deploy         # deploys, then applies database migrations
 bun run kr help        # manage a running install; needs KEYREPLY_URL and KEYREPLY_PASSWORD in .env

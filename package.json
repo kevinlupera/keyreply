@@ -7,6 +7,7 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
+    "setup": "bun scripts/setup.ts",
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
     "deploy": "wrangler deploy && wrangler d1 migrations apply DB --remote",
     "test": "bun test",

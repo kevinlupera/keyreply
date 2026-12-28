@@ -23,7 +23,7 @@ function fail(message: string): never {
 
 async function call(method: string, path: string, body?: unknown): Promise<any> {
   const { KEYREPLY_URL: base, KEYREPLY_PASSWORD: password } = process.env;
-  if (!base || !password) fail("Add KEYREPLY_URL and KEYREPLY_PASSWORD to .env first.");
+  if (!base || !password) fail("Not installed from this folder yet: .env has no KEYREPLY_URL or KEYREPLY_PASSWORD. Run: bun run setup");
   // The password travels with every request.
   if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base)) fail("KEYREPLY_URL must start with https://");
   const response = await fetch(new URL(`/api${path}`, base), {

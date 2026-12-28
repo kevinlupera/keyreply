@@ -19,14 +19,28 @@ It runs on your Cloudflare account through Meta's official API. No contact limit
 
 ## Set it up
 
-1. **Click the button above.** Choose an admin password and a random encryption key. Save both.
+### Ask your AI to do it
+
+Open Claude Code, or another AI agent that can use your computer, and paste this:
+
+```text
+Install KeyReply for me. Read https://raw.githubusercontent.com/kevinlupera/keyreply/main/INSTALL.md and follow it step by step.
+```
+
+It does the technical work and tells you when to click. You sign in, approve and paste two values. Never paste passwords or tokens in the chat.
+
+### Or do it yourself, without a terminal
+
+1. **Click the button at the top.** Choose an admin password and a random encryption key. Save both.
 2. **Open your new address** and create your account with that admin password. You also need it if you forget your own.
 3. **Follow the Setup page.** It walks you through creating your Meta app, with the addresses ready to copy. You paste two values back and KeyReply does the rest.
 4. **Publish the Meta app**, create a rule and write the keyword from another account.
 
-The Meta part is the slow one. Meta requires every reply tool to run on an app, and this one is yours. You do not need App Review for your own account.
+Either way, the Meta part is the slow one. Meta requires every reply tool to run on an app, and this one is yours. You do not need App Review for your own account.
 
-**With an AI agent:** open your copy in Claude Code or a similar tool and say "set this up". The instructions are in [AGENTS.md](AGENTS.md) and `.claude/skills/`. Never paste passwords or tokens in the chat.
+## Change what it answers
+
+Use the panel, or ask your AI from the KeyReply folder: "when someone comments GUIDE, send them this link".
 
 ## What it does
 
@@ -34,7 +48,7 @@ The Meta part is the slow one. Meta requires every reply tool to run on an app, 
 - Replies in public under the comment too, only after the DM is sent.
 - Listens on every post or just one.
 - Waits and tries again when Instagram asks to slow down.
-- Shows what was sent and why something failed.
+- Shows replies by day, rule and place, and why something failed.
 
 It does not have an inbox, multi-step flows, AI answers or several accounts per install.
 
