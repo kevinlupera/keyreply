@@ -32,10 +32,7 @@ function Panel({ title, current, account, problem, children }: Shell & { title: 
       <header class="top">
         <a class="logo" href="/"><img src="/icon.svg" alt="" width="28" height="28" />KeyReply</a>
         <nav aria-label="Main">{link("/", "Rules")}{link("/activity", "Activity")}{link("/setup", "Setup")}</nav>
-        <div class="account">
-          <p>{account ? `@${account}` : "Not connected"}</p>
-          <form method="post" action="/logout"><button class="link">Sign out</button></form>
-        </div>
+        <p class="account">{account ? `@${account}` : "Not connected"}</p>
       </header>
       <main>
         {problem && <p class="notice bad" role="alert">{problem} Replies are stopped. <a href="/setup">Connect again</a></p>}
@@ -163,7 +160,7 @@ export function RuleForm({ rule, id, errors, media, ...shell }: Shell & { rule: 
               {errors.mediaId && <p class="error">{errors.mediaId}</p>}
             </fieldset>
           </section>
-          <div class="actions">
+          <div class="actions save">
             <button class="button">Save rule</button>
             <a class="button quiet" href="/">Cancel</a>
           </div>
@@ -380,6 +377,7 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
           </details>
         </details>
       </section>
+      <form method="post" action="/logout"><button class="button quiet">Sign out</button></form>
       {account && (
         <section class="sheet">
           <details>

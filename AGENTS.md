@@ -44,6 +44,10 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 | `src/views.tsx`, `public/` | Panel and public pages. Works without JavaScript |
 | `test/fixtures/webhooks.json` | Real webhooks from Instagram, with personal data removed |
 
+## Design
+
+Phone first: base styles are for 360 px, `min-width` adds the rest. Touch targets are at least 44 px. Yellow is only for what the account says.
+
 ## Rules that must not break
 
 - **Never send twice.** A send is taken (`queued` or `waiting` to `sending`) before calling Meta. Meta codes 1 and 2, 5xx and no answer mean "may have arrived": mark `unknown`, never retry.
