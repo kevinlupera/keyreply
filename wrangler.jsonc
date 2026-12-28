@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "keyreply",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-28",
+  "observability": { "enabled": true },
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "keyreply", "migrations_dir": "migrations" }
+  ],
+  "queues": {
+    "producers": [{ "binding": "SEND_QUEUE", "queue": "keyreply-send" }],
+    // One consumer at a time: replies leave in order and share one pause when Instagram asks to slow down.
+    "consumers": [
+      { "queue": "keyreply-send", "max_batch_size": 10, "max_batch_timeout": 1, "max_concurrency": 1, "max_retries": 100 }
+    ]
+  },
+  "triggers": { "crons": ["17 * * * *"] }
+}

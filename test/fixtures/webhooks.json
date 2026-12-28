@@ -1,0 +1,155 @@
+{
+  "comment": {
+    "entry": [
+      {
+        "id": "ID_3",
+        "time": 1798466341,
+        "changes": [
+          {
+            "value": {
+              "from": {
+                "id": "ID_6",
+                "username": "[redacted]"
+              },
+              "media": {
+                "id": "ID_7",
+                "media_product_type": "REELS"
+              },
+              "id": "ID_8",
+              "text": "SPIKE7"
+            },
+            "field": "comments"
+          }
+        ]
+      }
+    ],
+    "object": "instagram"
+  },
+  "ownPublicReply": {
+    "entry": [
+      {
+        "id": "ID_3",
+        "time": 1798466451,
+        "changes": [
+          {
+            "value": {
+              "from": {
+                "id": "ID_3",
+                "username": "[redacted]",
+                "self_ig_scoped_id": "ID_13"
+              },
+              "media": {
+                "id": "ID_7",
+                "media_product_type": "REELS"
+              },
+              "id": "ID_12",
+              "parent_id": "ID_10",
+              "text": "[text]"
+            },
+            "field": "comments"
+          }
+        ]
+      }
+    ],
+    "object": "instagram"
+  },
+  "message": {
+    "object": "instagram",
+    "entry": [
+      {
+        "time": 1798470741090,
+        "id": "ID_3",
+        "messaging": [
+          {
+            "sender": {
+              "id": "ID_6"
+            },
+            "recipient": {
+              "id": "ID_3"
+            },
+            "timestamp": 1798470739740,
+            "message": {
+              "mid": "ID_17",
+              "text": "SPIKE7"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "storyReply": {
+    "object": "instagram",
+    "entry": [
+      {
+        "time": 1798470859261,
+        "id": "ID_3",
+        "messaging": [
+          {
+            "sender": {
+              "id": "ID_6"
+            },
+            "recipient": {
+              "id": "ID_3"
+            },
+            "timestamp": 1798470857975,
+            "message": {
+              "mid": "ID_21",
+              "text": "SPIKE7",
+              "reply_to": {
+                "story": {
+                  "url": "[redacted]",
+                  "id": "ID_22"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "echo": {
+    "object": "instagram",
+    "entry": [
+      {
+        "time": 1798466350130,
+        "id": "ID_3",
+        "messaging": [
+          {
+            "sender": {
+              "id": "ID_3"
+            },
+            "recipient": {
+              "id": "ID_6"
+            },
+            "timestamp": 1798466348507,
+            "message": {
+              "mid": "ID_9",
+              "attachments": [
+                {
+                  "type": "template",
+                  "payload": {
+                    "generic": {
+                      "elements": [
+                        {
+                          "title": "[redacted]",
+                          "buttons": [
+                            {
+                              "type": "open_url",
+                              "url": "[redacted]",
+                              "title": "[redacted]"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "is_echo": true
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

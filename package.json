@@ -1,0 +1,40 @@
+{
+  "name": "keyreply",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted Instagram keyword replies on Cloudflare Workers, through Meta's official API.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "deploy": "wrangler deploy && wrangler d1 migrations apply DB --remote",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "kr": "bun scripts/cli.ts"
+  },
+  "dependencies": {
+    "hono": "5.0.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_PASSWORD": {
+        "description": "The password for your panel. Use **at least 12 characters** and save it: the user name is `admin`."
+      },
+      "ENCRYPTION_KEY": {
+        "description": "Protects your Instagram token. Type or generate **at least 32 random characters** and save them. If you change it later, you only have to connect Instagram again."
+      },
+      "DB": {
+        "description": "Stores your rules and the last 30 days of activity."
+      },
+      "SEND_QUEUE": {
+        "description": "Holds replies while Instagram asks to slow down."
+      }
+    }
+  }
+}

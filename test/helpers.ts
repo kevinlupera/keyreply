@@ -1,0 +1,84 @@
+import { Database } from "bun:sqlite";
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import worker from "../src/index";
+import { saveConnection } from "../src/store";
+
+export const ACCOUNT = "ID_3"; // the account in the recorded webhooks
+export const SECRET = "0123456789abcdef0123456789abcdef";
+export const TOKEN = "EAAtesttoken";
+export const ORIGIN = "https://keyreply.test";
+export const webhooks = JSON.parse(readFileSync(new URL("./fixtures/webhooks.json", import.meta.url), "utf8"));
+
+export type Call = { method: string; path: string; query: URLSearchParams; auth: string; body: any };
+const realFetch = globalThis.fetch;
+
+export async function setup({ connected = true } = {}) {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON;" + readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  const statement = (sql: string, values: any[] = []): any => ({
+    bind: (...next: any[]) => statement(sql, next),
+    run: async () => ({ meta: { changes: sqlite.query(sql).run(...values).changes } }),
+    all: async () => ({ results: sqlite.query(sql).all(...values) }),
+    first: async (column?: string) => {
+      const row: any = sqlite.query(sql).get(...values);
+      return row && column ? row[column] : row;
+    },
+  });
+  const queue: { sendId: number }[] = [];
+  let delays: number[] = [];
+  const env: any = {
+    DB: { prepare: (sql: string) => statement(sql), batch: (all: any[]) => Promise.all(all.map((one) => one.run())) },
+    SEND_QUEUE: {
+      send: async (job: any, options?: any) => {
+        queue.push(job);
+        if (options?.delaySeconds) delays.push(options.delaySeconds);
+      },
+    },
+    ADMIN_PASSWORD: "correct horse battery",
+    ENCRYPTION_KEY: "k".repeat(40),
+  };
+  const calls: Call[] = [];
+  const t = {
+    sqlite, env, queue, calls,
+    answer: ((call) => (call.path.endsWith("/replies") ? { id: "1" } : { message_id: "m" })) as (call: Call) => any,
+    request: (path: string, init: RequestInit = {}) =>
+      worker.fetch(new Request(ORIGIN + path, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} } as any),
+    admin: (path: string, init: RequestInit = {}) =>
+      t.request(path, { ...init, headers: { Authorization: "Basic " + btoa(`admin:${env.ADMIN_PASSWORD}`), Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", ...init.headers } }),
+    json: (path: string, method = "GET", body?: unknown) =>
+      t.admin(path, { method, body: body ? JSON.stringify(body) : undefined, headers: { "Content-Type": "application/json" } }),
+    deliver: (payload: unknown, secret = SECRET) => {
+      const body = JSON.stringify(payload);
+      return t.request("/webhook", { method: "POST", body, headers: { "x-hub-signature-256": "sha256=" + createHmac("sha256", secret).update(body).digest("hex") } });
+    },
+    // Runs everything in the queue once; returns the delays of whatever was put back.
+    drain: async () => {
+      delays = [];
+      const messages = queue.splice(0).map((body) => ({ body, ack() {}, retry: (o: any) => { delays.push(o.delaySeconds); queue.push(body); } }));
+      await worker.queue({ messages } as any, env);
+      return delays;
+    },
+    sends: () => sqlite.query("SELECT * FROM sends ORDER BY id").all() as any[],
+  };
+  globalThis.fetch = (async (input: any, init: any) => {
+    const url = new URL(String(input));
+    const call = { method: init.method, path: url.pathname.replace("/v27.0", ""), query: url.searchParams, auth: init.headers.Authorization, body: init.body && JSON.parse(init.body) };
+    calls.push(call);
+    const reply = t.answer(call);
+    return reply instanceof Response ? reply : Response.json(reply, { status: reply.error ? 400 : 200 });
+  }) as any;
+  if (connected) await saveConnection(env, { appId: "1", accountId: ACCOUNT, username: "mybrand", contactEmail: "a@b.co", appSecret: SECRET, token: TOKEN });
+  return t;
+}
+export const restoreFetch = () => void (globalThis.fetch = realFetch);
+
+export const comment = (text: string, { person = "p1", id = crypto.randomUUID(), media = "10", field = "comments", extra = {} } = {}) => ({
+  object: "instagram",
+  entry: [{ id: ACCOUNT, changes: [{ field, value: { id, text, from: { id: person, username: "ana" }, media: { id: media, ...extra } } }] }],
+});
+export const message = (text: string, person = "p1", extra = {}) => ({
+  object: "instagram",
+  entry: [{ id: ACCOUNT, messaging: [{ sender: { id: person }, recipient: { id: ACCOUNT }, message: { mid: crypto.randomUUID(), text, ...extra } }] }],
+});
+export const rule = (extra = {}) => ({ triggers: ["comment", "message", "story"], keywords: "guide", message: "Here it is", ...extra });
