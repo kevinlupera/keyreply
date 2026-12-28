@@ -6,7 +6,9 @@ It runs on your Cloudflare account through Meta's official API. No contact limit
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kevinlupera/keyreply)
 
-[Leer en español](README.es.md)
+[See it in action](https://kevinlupera.github.io/keyreply/) | [Leer en español](README.es.md)
+
+![The flow editor: a keyword leads to a question, a condition that checks whether the person follows the account, and a different guide for each answer, with how many people took each path](docs/flow-en.webp)
 
 ## What you need
 
@@ -58,7 +60,27 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 - Keeps a list of the people who wrote a keyword, lets you tag them and exports it as CSV.
 - Works in English and Spanish. It follows the browser, and you can change it in Setup.
 
+<img src="docs/activity-en.webp" width="300" alt="The Activity page on a phone: replies sent per day over 30 days, and replies by rule">
+
+The screenshots show sample data.
+
 It does not have an inbox, AI answers or several accounts per install.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["Someone comments GUIDE"] --> B{"Does a rule match?"}
+    B -- "No" --> C["Nothing is sent or stored"]
+    B -- "Yes" --> D["The reply is saved and waits its turn"]
+    D --> E["KeyReply sends the private message"]
+    E --> F{"What does Instagram say?"}
+    F -- "Delivered" --> G["The public reply goes out, if you wrote one"]
+    F -- "Slow down" --> D
+    F -- "No clear answer" --> H["It is not sent again: it may have arrived"]
+```
+
+Everything in the diagram runs on your own Cloudflare account: one Worker, one database and one queue.
 
 ## Limits
 

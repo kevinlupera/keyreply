@@ -6,7 +6,9 @@ Funciona en su cuenta de Cloudflare con la API oficial de Meta. Sin límite de c
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kevinlupera/keyreply)
 
-[Read in English](README.md)
+[Véalo en acción](https://kevinlupera.github.io/keyreply/es/) | [Read in English](README.md)
+
+![El editor de flows: una palabra clave lleva a una pregunta, una condición que revisa si la persona sigue la cuenta y una guía distinta para cada respuesta, con cuánta gente tomó cada camino](docs/flow-es.webp)
 
 ## Qué necesita
 
@@ -45,6 +47,26 @@ La carpeta funciona con cualquier agente de IA que lea `AGENTS.md` y `.agents/sk
 Use el panel, o pídaselo a su IA desde la carpeta de KeyReply: "cuando comenten GUIA, envía este enlace".
 
 El panel está en español e inglés: sigue el idioma del navegador y se puede cambiar en Configuración. Las funciones, los límites y los detalles técnicos están en el [README en inglés](README.md).
+
+<img src="docs/activity-es.webp" width="300" alt="La página de Actividad en un teléfono: respuestas enviadas por día durante 30 días y respuestas por regla">
+
+Las capturas muestran datos de ejemplo.
+
+## Cómo funciona
+
+```mermaid
+flowchart TD
+    A["Alguien comenta GUIA"] --> B{"¿Coincide con una regla?"}
+    B -- "No" --> C["No se envía ni se guarda nada"]
+    B -- "Sí" --> D["La respuesta se guarda y espera su turno"]
+    D --> E["KeyReply envía el mensaje privado"]
+    E --> F{"¿Qué dice Instagram?"}
+    F -- "Entregado" --> G["Sale la respuesta pública, si la escribió"]
+    F -- "Más despacio" --> D
+    F -- "Sin respuesta clara" --> H["No se envía otra vez: puede haber llegado"]
+```
+
+Todo lo del diagrama funciona en su propia cuenta de Cloudflare: un Worker, una base de datos y una cola.
 
 ## Privacidad
 
