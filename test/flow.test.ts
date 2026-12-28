@@ -146,6 +146,119 @@ describe("running", () => {
   });
 });
 
+describe("do they follow the account", () => {
+  const follows = { type: "follows" };
+  const gate = {
+    nodes: {
+      ask: say("Want the guide?", [{ id: "go", label: "Send it" }]),
+      check: follows,
+      gift: say("Here is the guide"),
+      please: say("Follow me first", [{ id: "done", label: "I follow you" }]),
+      again: follows,
+      gift2: say("Thanks, here it is"),
+      sorry: say("I still do not see it"),
+    },
+    wires: { "start:next": "ask", "ask:go": "check", "check:yes": "gift", "check:no": "please", "please:done": "again", "again:yes": "gift2", "again:no": "sorry" },
+  };
+  const consent = { error: { code: 230, message: "User consent is required to access user profile" } };
+  // The simulated Instagram: what it says about p1, and the usual answers for everything else.
+  const instagram = (profile: () => unknown) => {
+    t.answer = (call) => (call.method === "GET" ? profile() : call.path.endsWith("/replies") ? { id: "1" } : { message_id: "m" });
+  };
+  const lookups = () => t.calls.filter((call) => call.method === "GET");
+  async function upToTheCheck() {
+    await add(gate);
+    await t.deliver(comment("guide"));
+    await t.drain();
+    expect(lookups()).toEqual([]);
+    await t.deliver(tap(1, "go"));
+    await t.drain();
+  }
+
+  test.each([[true, "Here is the guide"], [false, "Follow me first"]])("follows: %p", async (answer, expected) => {
+    instagram(() => ({ is_user_follow_business: answer }));
+    await upToTheCheck();
+    expect(texts()).toEqual(["Want the guide?", expected]);
+    expect(lookups().map((call) => [call.path, call.query.get("fields")])).toEqual([["/p1", "is_user_follow_business"]]);
+    expect(t.sends()).toHaveLength(2); // the condition is not a message of its own
+    expect(t.sends()[1]).toMatchObject({ status: "sent", node: answer ? "gift" : "please", via: "ask:go", reason: null });
+  });
+  test("asked again after they follow, and a second tap sends nothing twice", async () => {
+    let follower = false;
+    instagram(() => ({ is_user_follow_business: follower }));
+    await upToTheCheck();
+    follower = true;
+    for (const event of [tap(2, "done"), tap(2, "done"), tap(1, "go")]) await t.deliver(event);
+    await t.drain();
+    expect(texts()).toEqual(["Want the guide?", "Follow me first", "Thanks, here it is"]);
+    expect(lookups()).toHaveLength(2);
+  });
+  test.each([
+    [consent, "after they write or tap a button"],
+    [{ error: { code: 100, message: "nope" } }, "(code 100)"],
+    [{ id: "p1" }, "(code 200)"],
+  ])("when Instagram does not say, they take No and Activity says why %#", async (profile, why) => {
+    instagram(() => profile);
+    await upToTheCheck();
+    expect(texts()).toEqual(["Want the guide?", "Follow me first"]);
+    expect(t.sends()[1]).toMatchObject({ status: "sent", node: "please" });
+    expect(t.sends()[1].reason).toContain(why);
+    const page = await (await t.admin("/activity?lang=es")).text();
+    expect(page).toContain("así que fue por el camino No");
+  });
+  test("right after a comment there is no consent yet", async () => {
+    instagram(() => consent);
+    await add({ nodes: { check: follows, yes: say("secret"), no: say("Follow me and write again") }, wires: { "start:next": "check", "check:yes": "yes", "check:no": "no" } }, { publicReply: "Check your DMs" });
+    await t.deliver(comment("guide", { id: "c1" }));
+    await t.drain();
+    expect(t.calls.map((call) => call.path)).toEqual(["/p1", `/${ACCOUNT}/messages`, "/c1/replies"]);
+    expect(t.calls[1].body.recipient).toEqual({ comment_id: "c1" });
+    expect(texts()).toEqual(["Follow me and write again"]);
+    expect(t.sqlite.query("SELECT message FROM rules").get()).toEqual({ message: "secret" });
+  });
+  test("a limit while asking waits and asks again, without sending anything", async () => {
+    let limited = true;
+    instagram(() => (limited ? { error: { code: 4 } } : { is_user_follow_business: true }));
+    await upToTheCheck();
+    expect(texts()).toEqual(["Want the guide?"]);
+    expect(t.sends()[1]).toMatchObject({ status: "waiting", node: "check" });
+    limited = false;
+    later(1);
+    await t.drain();
+    expect(texts()).toEqual(["Want the guide?", "Here is the guide"]);
+  });
+  test("a wait before or after the condition: asked when its time comes", async () => {
+    let follower = false;
+    instagram(() => ({ is_user_follow_business: follower }));
+    await add({
+      nodes: { w: { type: "wait", hours: 1 }, check: follows, w2: { type: "wait", hours: 1 }, yes: say("follower"), no: say("stranger") },
+      wires: { "start:next": "w", "w:next": "check", "check:yes": "w2", "check:no": "no", "w2:next": "yes" },
+    });
+    await t.deliver(message("guide"));
+    await t.drain();
+    expect(lookups()).toEqual([]);
+    follower = true;
+    later(1);
+    await t.drain();
+    expect(t.sends()[0]).toMatchObject({ status: "scheduled", node: "yes" });
+    expect(texts()).toEqual([]);
+    later(1);
+    await t.drain();
+    expect(texts()).toEqual(["follower"]);
+  });
+  test("the editor asks for both paths, and warns when nothing comes before the answer", async () => {
+    const half = { nodes: { check: follows, yes: say("x") }, wires: { "start:next": "check", "check:yes": "yes" } };
+    expect(flowError(cleanFlow(half)!, true)).toBe("Connect both Yes and No.");
+    const whole = cleanFlow({ nodes: { check: follows, yes: say("x"), no: say("y") }, wires: { "start:next": "check", "check:yes": "yes", "check:no": "no" } })!;
+    expect(problems(whole, { fromComment: true }).check).toMatchObject({ error: false });
+    expect(problems(whole, { fromComment: false })).toEqual({});
+    expect(problems(cleanFlow(gate)!, { fromComment: true })).toEqual({});
+    await add(gate);
+    expect((await t.admin("/rules/1")).status).toBe(200);
+    expect(await (await t.admin("/")).text()).toContain("flow with 5 messages");
+  });
+});
+
 describe("found in review", () => {
   const delayed = (...hours: number[]) => ({
     nodes: { ...Object.fromEntries(hours.map((count, i) => [`w${i}`, { type: "wait", hours: count }])), end: say("later") },
@@ -224,6 +337,7 @@ describe("random flows, with duplicates, crashes and limits", () => {
       const last = i === size - 1;
       const to = () => `n${i + 1 + Math.floor(roll() * (size - i - 1))}`;
       if (!last && i && roll() < 0.25) (nodes[`n${i}`] = { type: "wait", hours: 1 }), (wires[`n${i}:next`] = to());
+      else if (!last && roll() < 0.2) (nodes[`n${i}`] = { type: "follows" }), (wires[`n${i}:yes`] = to()), (wires[`n${i}:no`] = to());
       else {
         const taps = last ? 0 : Math.floor(roll() * 3);
         nodes[`n${i}`] = say(`text ${i}`, Array.from({ length: taps }, (_, b) => ({ id: `b${b}`, label: `B${b}` })));
@@ -250,6 +364,7 @@ describe("random flows, with duplicates, crashes and limits", () => {
       let limited = 0;
       t.answer = (call) => {
         if (roll() < 0.1 && limited++ < 5) return { error: { code: 4 } };
+        if (call.method === "GET") return roll() < 0.3 ? { error: { code: 230 } } : { is_user_follow_business: roll() < 0.5 };
         const text = JSON.stringify(call.body.message);
         accepted.push(text);
         return { message_id: "m" };

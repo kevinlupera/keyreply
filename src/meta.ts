@@ -105,6 +105,21 @@ export function parseTaps(payload: unknown, accountId: string): Tap[] {
   });
 }
 
+// The answer a condition takes. "limited" means ask again later. When Instagram does not say, the answer is "no",
+// with the reason to show in Activity.
+export async function readFollow(connection: Connection, personId: string): Promise<"limited" | { exit: "yes" | "no"; note: string | null }> {
+  const { status, body } = await graph(connection.token, `/${personId}`, { query: { fields: "is_user_follow_business" } });
+  const follows = body.is_user_follow_business;
+  if (typeof follows === "boolean") return { exit: follows ? "yes" : "no", note: null };
+  const code = body.error?.code;
+  if (LIMIT_CODES.includes(code)) return "limited";
+  // 230: they have only commented so far.
+  const note = code === 230
+    ? reason("Instagram only says if they follow you after they write or tap a button, so they took the No path.")
+    : `Instagram did not say if they follow you (code ${code ?? status}), so they took the No path.`;
+  return { exit: "no", note };
+}
+
 export function sendPublicReply(connection: Connection, commentId: string, message: string): Promise<Result> {
   return graph(connection.token, `/${commentId}/replies`, { method: "POST", body: { message } });
 }

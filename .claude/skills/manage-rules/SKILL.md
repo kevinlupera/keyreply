@@ -56,6 +56,8 @@ Use a flow only when one message is not enough: a question with buttons, a diffe
 
 - A button with `url` opens a link. A button without one continues the flow: it needs a wire `"<step>:<button id>"`.
 - A message with buttons that continue waits for a tap. Any other goes on by `"<step>:next"`.
+- `{"type":"follows"}` asks whether the person follows the account. It has no text, and needs both wires: `"<step>:yes"` and `"<step>:no"`.
+- Instagram only answers that after the person has written or tapped a button; until then they go by `no`. After a comment, ask with a button first, for example "Send me the guide", and wire that button to the condition. In the `no` path, ask them to follow and add an "I follow you now" button that leads to a second condition.
 - Up to 30 steps, 3 buttons per message, waits of 1 to 23 hours. No loops.
 - After a **comment**, put a button in the first message: Instagram may not deliver a second one before the person answers.
 - Instagram allows messages for 24 hours after the person's last tap or message. If they write something else during a wait, the follow-up is cancelled.

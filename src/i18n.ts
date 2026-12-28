@@ -176,6 +176,18 @@ const es = {
   "Instagram did not turn on button taps. Try again in a minute.": "Instagram no activó los toques de botón. Intente de nuevo en un minuto.",
   "This flow is not valid.": "Este flow no es válido.",
   "Connect the first message.": "Conecte el primer mensaje.",
+  "Connect both Yes and No.": "Conecte los dos caminos: Sí y No.",
+  "Instagram cannot tell yet: without a button before this, they take No.": "Instagram todavía no lo sabe: sin un botón antes, irán por No.",
+  "Check if they follow you": "Revisar si le sigue",
+  "Follows you?": "¿Le sigue?",
+  "Condition": "Condición",
+  "Yes": "Sí",
+  "No": "No",
+  "Follows": "Le sigue",
+  "Does not follow": "No le sigue",
+  "Instagram only says if someone follows you after they have written to you or tapped a button. If it does not say, they take the No path. After a comment, ask with a button first.": "Instagram solo dice si alguien le sigue después de que le haya escrito o tocado un botón. Si no lo dice, va por el camino No. Después de un comentario, pregunte primero con un botón.",
+  "Instagram only says if they follow you after they write or tap a button, so they took the No path.": "Instagram solo dice si le sigue después de que escriba o toque un botón, así que fue por el camino No.",
+  "Instagram did not say if they follow you (code {code}), so they took the No path.": "Instagram no dijo si le sigue (código {code}), así que fue por el camino No.",
   "Write the message.": "Escriba el mensaje.",
   "Write the button text.": "Escriba el texto del botón.",
   "The link must start with https://": "El enlace debe empezar con https://",
@@ -271,7 +283,7 @@ const es = {
   "Privacy policy": "Política de privacidad",
   "{owner} uses this service to answer Instagram comments, messages and story replies that contain certain keywords.": "{owner} usa este servicio para responder comentarios, mensajes y respuestas a historias de Instagram que contienen ciertas palabras.",
   "What it keeps": "Qué guarda",
-  "When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. Records are deleted after 30 days.": "Cuando una palabra coincide, guarda su ID de usuario de Instagram, su nombre de usuario si Instagram lo entrega, el ID del comentario, la hora y si la respuesta se envió. No guarda lo que usted escribió. Los registros se eliminan a los 30 días.",
+  "When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. Some replies depend on whether you follow the account, which is then asked to Instagram. Records are deleted after 30 days.": "Cuando una palabra coincide, guarda su ID de usuario de Instagram, su nombre de usuario si Instagram lo entrega, el ID del comentario, la hora y si la respuesta se envió. No guarda lo que usted escribió. Algunas respuestas dependen de si usted sigue la cuenta, y en ese caso se le pregunta a Instagram. Los registros se eliminan a los 30 días.",
   "Who can see it": "Quién puede verlo",
   "Only {owner}. The data stays in their Cloudflare account. It is not sold, shared or used for advertising. Replies are sent through Meta's official API.": "Solo {owner}. Los datos quedan en su cuenta de Cloudflare. No se venden, no se comparten ni se usan para publicidad. Las respuestas se envían con la API oficial de Meta.",
   "Your data": "Sus datos",
@@ -295,6 +307,8 @@ export const translate = (language: Language, text: Text, vars: Vars = {}): stri
 // For text that was saved earlier, such as why a reply failed. Unknown text is shown as it is.
 export function translateSaved(language: Language, text: string): string {
   if (Object.hasOwn(es, text)) return translate(language, text as Text);
+  const unsaid = text.match(/^Instagram did not say if they follow you \(code (\w+)\), so they took the No path\.$/);
+  if (unsaid) return translate(language, "Instagram did not say if they follow you (code {code}), so they took the No path.", { code: unsaid[1] });
   const quoted = text.match(/^Instagram said: ([\s\S]*) \(code (\w+)\)$/);
   return quoted ? translate(language, "Instagram said: {message} (code {code})", { message: quoted[1], code: quoted[2] }) : text;
 }
