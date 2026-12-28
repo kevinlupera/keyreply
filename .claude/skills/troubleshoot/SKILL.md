@@ -30,7 +30,7 @@ Instagram did not send the event, or no rule matched.
 | Not confirmed | Instagram gave no clear answer | Check the inbox. It is not sent again on purpose, to avoid duplicates |
 | Failed | The reason is next to it | See below |
 
-- **Rejected token**: generate a new one and connect again in Setup.
+- **Rejected token**: generate a new one and connect again in Setup. KeyReply also checks the token every hour and shows this warning at the top of the panel.
 - **"not the thread owner"**: another tool, such as ManyChat, controls that conversation. Disconnect it from the account.
 - **Many Waiting on a viral post**: Instagram limits new conversations per account. Other projects have reported it after about 100 in an hour. Nothing is lost inside the retry window.
 

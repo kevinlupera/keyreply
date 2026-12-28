@@ -33,7 +33,7 @@
         "description": "Protects your Instagram token and your sessions. Type or generate **at least 32 random characters**. If you change it later, sign in and connect Instagram again."
       },
       "DB": {
-        "description": "Stores your rules and the last 30 days of activity."
+        "description": "Stores your rules, your contacts and the last 30 days of activity."
       },
       "SEND_QUEUE": {
         "description": "Holds replies while Instagram asks to slow down."

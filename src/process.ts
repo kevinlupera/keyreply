@@ -1,7 +1,8 @@
+import { KEEP_CONTACTS, saveContacts, touchContact } from "./contacts";
 import { continuesAlone, nextMessage } from "./flow";
 import type { Text } from "./i18n";
-import { countedLink, linkOrigin } from "./links";
-import { type Content, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply } from "./meta";
+import { countLinks } from "./links";
+import { type Content, TOKEN_REJECTED, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply, tokenAccepted } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
 
@@ -72,6 +73,8 @@ export async function receive(env: Env, connection: Connection, payload: unknown
     "SELECT id, due_at FROM sends WHERE status IN ('queued', 'scheduled') AND event_id IN (SELECT value ->> 'eventId' FROM json_each(?))",
   ).bind(events).all<{ id: number; due_at: number | null }>();
   await enqueue(env, results);
+  // After the replies are queued: if this fails, Meta delivers again and nothing is lost.
+  await saveContacts(env, [...rows.values()].map(({ personId, username }) => ({ personId, username })), now);
 }
 
 // A day is the longest delay Queues accepts. A job that comes back early is simply put back.
@@ -88,6 +91,7 @@ async function receiveTap(env: Env, tap: Tap, now: number): Promise<void> {
   const rule = from?.rule_id ? await getRule(env, from.rule_id) : null;
   if (!from?.node || !rule?.enabled) return;
   await follow(env, rule, from, tap.exit, "tap", now);
+  await touchContact(env, tap.personId, now);
 }
 
 // Saves and queues the message that comes after a step. The event id names the step's row and the exit, so doing
@@ -178,18 +182,6 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   }
   if (send.status === "scheduled" && send.due_at > Date.now() + 2000) return send.due_at;
 
-  // Before it is taken: if the database fails here, the job runs again.
-  const content = rule && contentOf(rule, send);
-  const links = content?.buttons.filter((button) => button.url && URL.canParse(button.url)) ?? [];
-  const origin = links.length ? await linkOrigin(env) : null;
-  if (origin) {
-    await env.DB.prepare("UPDATE sends SET clicked_at = 0 WHERE id = ? AND clicked_at IS NULL").bind(sendId).run();
-    for (const button of links) button.url = await countedLink(env, origin, sendId, new URL(button.url!).href);
-  } else if (send.clicked_at === 0) {
-    // It waited, and counting stopped meanwhile.
-    await env.DB.prepare("UPDATE sends SET clicked_at = NULL WHERE id = ? AND clicked_at = 0 AND status != 'sent'").bind(sendId).run();
-  }
-
   // Taken before sending. If the Worker dies midway the row stays "sending" and is never sent twice.
   const taken = await env.DB.prepare(
     "UPDATE sends SET status = 'sending', updated_at = ? WHERE id = ? AND status IN ('queued', 'waiting', 'scheduled') RETURNING id",
@@ -197,10 +189,12 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   if (!taken) return "done";
 
   if (!rule?.enabled) return fail("The rule was turned off or deleted before this was sent.");
+  const content = contentOf(rule, send);
   if (!content) return fail("The flow changed before this step.");
   if (send.window_at && Date.now() - send.window_at > DAY) return fail("More than 24 hours passed since their last reply, and Instagram no longer allows this.");
   if (Date.now() - (send.due_at ?? send.created_at) > (send.comment_id ? 3 * DAY : DAY)) return fail("It waited too long, and Instagram no longer allows this reply.");
 
+  await countLinks(env, send, content);
   const outcome = readOutcome(await sendReply(connection, content, { personId: send.person_id, commentId: send.comment_id }));
   await finish(outcome.status, outcome.reason);
   if (outcome.reconnect) await setSetting(env, "connection_error", outcome.reason);
@@ -219,7 +213,17 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
 // A message with buttons waits for a tap. Any other goes on by itself.
 async function advance(env: Env, rule: Rule, send: Send): Promise<void> {
   const step = rule.enabled && rule.flow?.nodes[send.node];
-  if (step && continuesAlone(step)) await follow(env, rule, send, "next", "flow", send.window_at);
+  // No person: their contact was deleted.
+  if (send.person_id && step && continuesAlone(step)) await follow(env, rule, send, "next", "flow", send.window_at);
+}
+
+// So the panel says the token stopped working before someone is left without an answer. A token that works
+// again also takes the warning down.
+async function checkConnection(env: Env): Promise<void> {
+  const connection = await loadConnection(env);
+  if (!connection) return;
+  const accepted = await tokenAccepted(connection);
+  if (accepted !== null) await setSetting(env, "connection_error", accepted ? null : TOKEN_REJECTED);
 }
 
 export async function housekeeping(env: Env): Promise<void> {
@@ -236,5 +240,7 @@ export async function housekeeping(env: Env): Promise<void> {
     // Expired sessions, and the addresses that sign-in limits keep.
     env.DB.prepare("DELETE FROM session WHERE expiresAt < ?").bind(new Date(now).toISOString()),
     env.DB.prepare("DELETE FROM rateLimit WHERE lastRequest < ?").bind(now - DAY),
+    env.DB.prepare("DELETE FROM contacts WHERE last_seen_at < ?").bind(now - KEEP_CONTACTS), // their tags go with them
   ]);
+  await checkConnection(env);
 }

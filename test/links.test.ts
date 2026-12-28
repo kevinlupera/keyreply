@@ -119,3 +119,10 @@ test("a message that waited and went out after counting stopped is not in the sh
   expect(sentUrl()).toBe(URL_WITH_QUERY);
   expect(await ruleNumbers(t.env, 1)).toMatchObject({ sent: 1, linked: 0 });
 });
+test("if a link cannot be counted the message still goes out, with the link as written", async () => {
+  await linkRule();
+  await count(true);
+  t.sqlite.exec("ALTER TABLE sends DROP COLUMN clicked_at"); // as in the seconds before a migration
+  expect(await sendOne()).toBe(URL_WITH_QUERY);
+  expect(t.sends()[0].status).toBe("sent");
+});

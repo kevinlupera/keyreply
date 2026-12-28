@@ -44,6 +44,7 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 | `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
 | `src/links.ts` | Counted links: signed, so they outlive the 30 days and cannot point elsewhere. Off by default |
 | `src/rules.ts` | Validation, matching and storage of rules |
+| `src/contacts.ts` | People who wrote a keyword, their tags, and the CSV |
 | `src/i18n.ts` | Spanish for every text in the panel; the English text is the key |
 | `src/views.tsx`, `public/` | Panel and public pages. Works without JavaScript |
 | `test/fixtures/webhooks.json` | Real webhooks from Instagram, with personal data removed |
