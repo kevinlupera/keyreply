@@ -32,7 +32,8 @@ export async function loadStats(env: Env, timeZone: string, now = Date.now()): P
     query(`SELECT created_at / ${SLOT} AS key, COUNT(*) AS total FROM sends WHERE status = 'sent' AND created_at > ? GROUP BY 1`),
     query("SELECT status AS key, COUNT(*) AS total FROM sends WHERE created_at > ? GROUP BY 1"),
     query("SELECT rules.keywords AS key, COUNT(*) AS total FROM sends LEFT JOIN rules ON rules.id = sends.rule_id WHERE status = 'sent' AND sends.created_at > ? GROUP BY sends.rule_id ORDER BY total DESC"),
-    query("SELECT kind AS key, COUNT(*) AS total FROM sends WHERE status = 'sent' AND created_at > ? GROUP BY 1 ORDER BY total DESC"),
+    // Only where conversations start: later steps of a flow are not people writing.
+    query("SELECT kind AS key, COUNT(*) AS total FROM sends WHERE status = 'sent' AND via IS NULL AND created_at > ? GROUP BY 1 ORDER BY total DESC"),
   ])).map((result) => result.results as Count[]);
   const top: Stats["rules"] = rules.map(({ key, total }) => ({ keywords: key ? JSON.parse(String(key)) : null, sent: total }));
   const rest = top.slice(6).reduce((sum, rule) => sum + rule.sent, 0);

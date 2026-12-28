@@ -2,6 +2,7 @@ import { raw } from "hono/html";
 import { type Child, createContext, useContext } from "hono/jsx";
 import { LANGUAGES, type Language, type Message, type Text, type Vars, template, translate, translateSaved } from "./i18n";
 import type { Stats } from "./stats";
+import type { Flow } from "./flow";
 import type { Rule, RuleErrors, RuleInput, Trigger } from "./rules";
 
 // The language of the page being rendered. These read it, so call them only while rendering.
@@ -25,7 +26,7 @@ const LanguageLinks = ({ path }: { path: string }) => (
 
 const PLACES: Record<Trigger, Text> = { comment: "Comments", message: "Direct messages", story: "Story replies" };
 
-function Document({ title, children }: { title: string; children: Child }) {
+function Document({ title, children, head }: { title: string; children: Child; head?: Child }) {
   return (
     <>
       {raw("<!doctype html>")}
@@ -37,6 +38,7 @@ function Document({ title, children }: { title: string; children: Child }) {
           <link rel="icon" href="/icon.svg" type="image/svg+xml" />
           <link rel="stylesheet" href="/style.css" />
           <script src="/app.js" defer></script>
+          {head}
         </head>
         <body>{children}</body>
       </html>
@@ -74,7 +76,10 @@ export function RulesPage({ rules, sent, ...shell }: Shell & { rules: Rule[]; se
     <Panel title={t("Rules")} current="/" {...shell}>
       <div class="heading">
         <h1>{t("Rules")}</h1>
-        <a class="button" href="/rules/new">{t("New rule")}</a>
+        <div class="actions">
+          <a class="button quiet" href="/flows/new">{t("New flow")}</a>
+          <a class="button" href="/rules/new">{t("New rule")}</a>
+        </div>
       </div>
       {!rules.length && (
         <section class="empty">
@@ -100,6 +105,7 @@ export function RulesPage({ rules, sent, ...shell }: Shell & { rules: Rule[]; se
                   ...rule.triggers.map((trigger, index) => (index ? t(PLACES[trigger]).toLowerCase() : t(PLACES[trigger]))),
                   rule.mediaId && t("on one post"),
                   rule.publicReply && t("with a public reply"),
+                  rule.flow && t("flow with {count} messages", { count: Object.values(rule.flow.nodes).filter((step) => step.type === "message").length }),
                 ].filter(Boolean).join(", ")}.{" "}
                 {t("{count} sent in the last 30 days.", { count: num(sent.get(rule.id) ?? 0) })}
               </p>
@@ -192,25 +198,32 @@ export function RuleForm({ rule, id, errors, media, ...shell }: Shell & { rule: 
           <Reply rule={rule} />
         </aside>
       </div>
-      {id && (
-        <section class="sheet after">
-          <h2>{t("Reset history")}</h2>
-          <p>{t("Each person gets a comment reply once a day per rule. Reset it to test again with the same account.")}</p>
-          <form method="post" action={`/rules/${id}/reset`}><button class="button quiet">{t("Reset history")}</button></form>
-          <h2>{t("Delete rule")}</h2>
-          <details>
-            <summary>{t("Delete this rule")}</summary>
-            <p>{t("People who write these keywords will stop getting an answer. This cannot be undone.")}</p>
-            <form method="post" action={`/rules/${id}/delete`}><button class="button danger">{t("Delete rule")}</button></form>
-          </details>
-        </section>
-      )}
+      <section class="sheet after">
+        <h2>{t("Flow")}</h2>
+        <p>{t("Ask with buttons, send a different answer for each one, and follow up later.")}</p>
+        <a class="button quiet" href={id ? `/rules/${id}?flow` : "/flows/new"}>{t(id ? "Turn into a flow" : "Build a flow")}</a>
+      </section>
+      {id && <RuleEnd id={id} />}
     </Panel>
   );
 }
 
-const STATUS: Record<string, Text> = { queued: "Sending", sending: "Sending", waiting: "Waiting", sent: "Sent", unknown: "Not confirmed", failed: "Failed" };
-const KIND: Record<string, Text> = { comment: "commented", live: "commented on your live", message: "sent a message", story: "replied to a story" };
+const RuleEnd = ({ id }: { id: number }) => (
+  <section class="sheet after">
+    <h2>{t("Reset history")}</h2>
+    <p>{t("Each person gets a comment reply once a day per rule. Reset it to test again with the same account.")}</p>
+    <form method="post" action={`/rules/${id}/reset`}><button class="button quiet">{t("Reset history")}</button></form>
+    <h2>{t("Delete rule")}</h2>
+    <details>
+      <summary>{t("Delete this rule")}</summary>
+      <p>{t("People who write these keywords will stop getting an answer. This cannot be undone.")}</p>
+      <form method="post" action={`/rules/${id}/delete`}><button class="button danger">{t("Delete rule")}</button></form>
+    </details>
+  </section>
+);
+
+const STATUS: Record<string, Text> = { scheduled: "Scheduled", stopped: "Stopped", queued: "Sending", sending: "Sending", waiting: "Waiting", sent: "Sent", unknown: "Not confirmed", failed: "Failed" };
+const KIND: Record<string, Text> = { comment: "commented", live: "commented on your live", message: "sent a message", story: "replied to a story", tap: "tapped a button", flow: "reached the next step" };
 
 const When = ({ at }: { at: number }) => {
   const iso = new Date(at).toISOString();
@@ -419,6 +432,52 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
         </section>
       )}
     </Panel>
+  );
+}
+
+// Texts the editor needs in the browser, where the dictionary is not loaded.
+const EDITOR_TEXTS = [
+  "1 hour", "{count} hours", "{count} sent", "{count} tapped", "A button goes nowhere. Connect it or remove it.", "Add button", "Add step", "After", "Also reply in public",
+  "Any post", "Button", "Button text", "Close", "Comments", "Connect the first message.", "Connected", "Continues the flow", "Delete step", "Direct messages", "Done", "Empty message", "End",
+  "How it would look", "How long", "Instagram only allows messages within 24 hours of their last reply.", "Link", "Loose step: connect it or delete it.",
+  "May not arrive: first the person has to tap a button.", "Message", "New flow", "No caption", "Opens a link", "Remove button", "Remove connection", "Send a message", "Sent! Check your messages.",
+  "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "That would go around forever.",
+  "The flow was not saved. Fix the steps marked in red.", "The link must start with https://", "Then", "Wait", "When someone writes", "When tapped", "When they write", "Where", "Which post",
+  "Write the button text.", "Write the message.",
+] satisfies Text[];
+
+type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; arrange: boolean; unsaved: boolean; error?: Text };
+export function FlowPage({ rule, id, media, counts, arrange, unsaved, error }: FlowPageProps) {
+  const known = !rule.mediaId || media.some((item) => item.id === rule.mediaId);
+  const data = {
+    rule: { keywords: rule.keywords?.join(", ") ?? "", triggers: rule.triggers ?? ["comment"], publicReply: rule.publicReply ?? "", mediaId: rule.mediaId ?? "" },
+    flow: rule.flow, counts, arrange, unsaved, error,
+    media: [...(known ? [] : [{ id: rule.mediaId, caption: t("The post chosen before") }]), ...media.map(({ id, caption }) => ({ id, caption }))],
+    texts: Object.fromEntries([...EDITOR_TEXTS, ...(error ? [error] : [])].map((text) => [text, template(useContext(PageLanguage), text)])),
+  };
+  return (
+    <Document title={t(id ? "Edit flow" : "New flow")} head={<><link rel="stylesheet" href="/flow.css" /><script type="module" src="/flow.js"></script></>}>
+      <main class="flow-app">
+        <form method="post" action={id ? `/rules/${id}` : "/rules"} class="flow-top" id="flow-form">
+          <a class="back" href="/" aria-label={t("Back to rules")}>✕</a>
+          <h1 id="title">{t(id ? "Edit flow" : "New flow")}</h1>
+          <button type="button" class="button quiet" id="try">{t("Try it")}</button>
+          <button class="button">{t("Save flow")}</button>
+        </form>
+        <div class="stage" id="stage">
+          <noscript><p class="notice bad">{t("The flow editor needs JavaScript. Turn it on in your browser.")}</p></noscript>
+          <div class="world" id="world"><svg class="wires" id="wires" aria-hidden="true"></svg></div>
+          <div class="tools">
+            <button type="button" class="button quiet" id="zoom-in" aria-label={t("Zoom in")}>+</button>
+            <button type="button" class="button quiet" id="zoom-out" aria-label={t("Zoom out")}>−</button>
+            <button type="button" class="button quiet" id="fit" aria-label={t("See everything")}>⤢</button>
+            <button type="button" class="button quiet" id="tidy" aria-label={t("Tidy up")}>≣</button>
+          </div>
+        </div>
+        <aside class="side" id="panel" hidden></aside>
+      </main>
+      <script type="application/json" id="flow-data">{raw(JSON.stringify(data).replace(/</g, "\\u003c"))}</script>
+    </Document>
   );
 }
 

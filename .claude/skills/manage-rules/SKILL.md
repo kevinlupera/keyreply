@@ -36,6 +36,33 @@ bun run kr rules delete 3
 
 In a message with an apostrophe, write it as `\u0027` inside the JSON.
 
+## Flows: more than one message
+
+Use a flow only when one message is not enough: a question with buttons, a different answer for each one, or a follow-up hours later. The person can see and edit it on the canvas in the panel.
+
+`flow` replaces `message`, `buttonTitle` and `buttonUrl`:
+
+```json
+{"triggers":["comment"],"keywords":["coffee"],"publicReply":"Check your messages",
+ "flow":{
+  "nodes":{
+   "ask":{"type":"message","text":"Which one do you use?","buttons":[{"id":"v60","label":"V60"},{"id":"press","label":"French press"}]},
+   "v60":{"type":"message","text":"Here is the V60 guide","buttons":[{"id":"open","label":"Open","url":"https://example.com/v60"}]},
+   "press":{"type":"message","text":"Here is the press guide","buttons":[]},
+   "rest":{"type":"wait","hours":2},
+   "after":{"type":"message","text":"Did it help?","buttons":[]}},
+  "wires":{"start:next":"ask","ask:v60":"v60","ask:press":"press","v60:next":"rest","rest:next":"after"}}}
+```
+
+- A button with `url` opens a link. A button without one continues the flow: it needs a wire `"<step>:<button id>"`.
+- A message with buttons that continue waits for a tap. Any other goes on by `"<step>:next"`.
+- Up to 30 steps, 3 buttons per message, waits of 1 to 23 hours. No loops.
+- After a **comment**, put a button in the first message: Instagram may not deliver a second one before the person answers.
+- Instagram allows messages for 24 hours after the person's last tap or message. If they write something else during a wait, the follow-up is cancelled.
+- To arrange the cards, open the flow in the panel and use Tidy up.
+
+`{"flow":null,"message":"..."}` turns it back into a plain rule.
+
 ## Which rule answers
 
 A rule for one post beats a rule for any post, a keyword beats `*`, then the oldest rule wins. Only one rule answers each message.

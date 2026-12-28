@@ -52,7 +52,7 @@ test("no page in Spanish shows English", async () => {
     t.sqlite.query("INSERT INTO sends (event_id, kind, person_id, status, reason, public_reply, created_at, updated_at) VALUES (?, 'live', 'p', ?, ?, 'failed', ?, 0)").run(status, status, reason, Date.now());
   }
   t.sqlite.exec("INSERT INTO settings VALUES ('connection_error', 'Instagram rejected the access token.')");
-  for (const path of ["/", "/activity", "/rules/1", "/rules/new", "/setup"]) await check(path, t.admin(path, { headers: es }));
+  for (const path of ["/", "/activity", "/rules/1", "/rules/new", "/setup", "/flows/new", "/rules/1?flow"]) await check(path, t.admin(path, { headers: es }));
   await check("rule errors", t.admin("/rules", { method: "POST", body: new URLSearchParams({ keywords: "", buttonTitle: "x" }), headers: es }));
   await check("connect error", t.admin("/setup/connect", { method: "POST", body: new URLSearchParams({ appSecret: "x" }), headers: es }));
   for (const path of ["/privacy", "/terms", "/data-deletion"]) await check(path, get(path, es));

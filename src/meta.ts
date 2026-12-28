@@ -1,12 +1,12 @@
 import type { Message, Text } from "./i18n";
-import type { Incoming, Rule } from "./rules";
+import type { Incoming } from "./rules";
 import { type Connection, type Env, saveConnection, setSetting, verifyToken } from "./store";
 
 type Json = Record<string, any>;
 export type Result = { status: number; body: Json };
 
 const GRAPH = "https://graph.facebook.com/v27.0";
-const FIELDS = ["comments", "live_comments", "messages"];
+const FIELDS = ["comments", "live_comments", "messages", "messaging_postbacks"];
 const NEEDED_SCOPES = ["instagram_basic", "instagram_manage_messages", "instagram_manage_comments"];
 
 const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(object) : []);
@@ -78,12 +78,24 @@ export function parseEvents(payload: unknown, accountId: string): IncomingEvent[
   return events;
 }
 
-export function sendReply(connection: Connection, rule: Rule, to: { personId: string; commentId: string | null }): Promise<Result> {
-  const message = rule.buttonUrl
-    ? { attachment: { type: "template", payload: { template_type: "button", text: rule.message, buttons: [{ type: "web_url", url: rule.buttonUrl, title: rule.buttonTitle }] } } }
-    : { text: rule.message };
+// A button opens a link, or comes back to us as a tap that carries its payload.
+export type Content = { text: string; buttons: { title: string; url?: string; payload?: string }[] };
+
+export function sendReply(connection: Connection, { text, buttons }: Content, to: { personId: string; commentId: string | null }): Promise<Result> {
+  const message = buttons.length
+    ? { attachment: { type: "template", payload: { template_type: "button", text, buttons: buttons.map(({ title, url, payload }) => (url ? { type: "web_url", url, title } : { type: "postback", title, payload })) } } }
+    : { text };
   const recipient = to.commentId ? { comment_id: to.commentId } : { id: to.personId };
   return graph(connection.token, `/${connection.accountId}/messages`, { method: "POST", body: { recipient, message } });
+}
+
+export interface Tap { sendId: number; exit: string; personId: string }
+// A tapped button comes back with the payload it was sent with: "f:<send id>:<button id>".
+export function parseTaps(payload: unknown, accountId: string): Tap[] {
+  return list(object(payload).entry).filter((entry) => String(entry.id) === accountId).flatMap((entry) => list(entry.messaging)).flatMap(({ sender, postback }) => {
+    const [, sendId, exit] = String(object(postback).payload ?? "").match(/^f:(\d{1,15}):([\w-]{1,20})$/) ?? [];
+    return sendId && sender?.id ? [{ sendId: Number(sendId), exit, personId: String(sender.id) }] : [];
+  });
 }
 
 export function sendPublicReply(connection: Connection, commentId: string, message: string): Promise<Result> {
@@ -144,17 +156,25 @@ export async function connect(env: Env, origin: string, input: { appSecret: stri
   // One account per install.
   if (accounts.length > 1) return { text: "The token includes {count} accounts ({list}). Generate one that includes only the account you want here.", vars: { count: accounts.length, list: accounts.map((account: Json) => `@${account.username}`).join(", ") } };
 
+  const connection = { appId: app.body.id, accountId: accounts[0].id, username: accounts[0].username, contactEmail, appSecret, token };
+  const problem = await subscribe(env, origin, connection);
+  if (problem) return problem;
+  await saveConnection(env, connection);
+  await setSetting(env, "connection_error", null);
+  return null;
+}
+
+// Points Instagram at this Worker and turns on notifications, button taps included. Safe to repeat.
+export async function subscribe(env: Env, origin: string, connection: Connection): Promise<Message | null> {
   // Instagram calls GET /webhook while this request runs, so the verify token must exist first.
-  const webhook = await graph(appToken, `/${app.body.id}/subscriptions`, {
+  const webhook = await graph(`${connection.appId}|${connection.appSecret}`, `/${connection.appId}/subscriptions`, {
     method: "POST",
     body: { object: "instagram", callback_url: `${origin}/webhook`, verify_token: await verifyToken(env), fields: FIELDS.join(",") },
   });
   if (!webhook.body.success) return { text: "Instagram could not reach this address: {message}. If you just deployed, wait a minute and try again.", vars: { message: webhook.body.error?.message ?? "?" } };
-
-  await saveConnection(env, { appId: app.body.id, accountId: accounts[0].id, username: accounts[0].username, contactEmail, appSecret, token });
-  const subscribed = await graph(token, `/${accounts[0].id}/subscribed_apps`, { method: "POST", body: { subscribed_fields: FIELDS } });
-  if (!subscribed.body.success) return { text: "Connected, but Instagram did not turn on notifications: {message}. Try connecting again.", vars: { message: subscribed.body.error?.message ?? "?" } };
-  await setSetting(env, "connection_error", null);
+  const account = await graph(connection.token, `/${connection.accountId}/subscribed_apps`, { method: "POST", body: { subscribed_fields: FIELDS } });
+  if (!account.body.success) return { text: "Instagram did not turn on notifications: {message}. Try again in a minute.", vars: { message: account.body.error?.message ?? "?" } };
+  await setSetting(env, "taps", "on");
   return null;
 }
 

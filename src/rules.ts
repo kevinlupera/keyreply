@@ -1,3 +1,4 @@
+import { type Flow, cleanFlow, flowError, nextMessage } from "./flow";
 import type { Text } from "./i18n";
 import type { Env } from "./store";
 
@@ -13,6 +14,7 @@ export interface RuleInput {
   buttonTitle: string | null;
   buttonUrl: string | null;
   publicReply: string | null;
+  flow: Flow | null; // several steps; then message holds the first one and the button fields are empty
 }
 export interface Rule extends RuleInput {
   id: number;
@@ -43,17 +45,27 @@ export function parseRule(input: Record<string, unknown>): { rule: RuleInput; er
     buttonTitle: asText(input.buttonTitle),
     buttonUrl: asText(input.buttonUrl),
     publicReply: asText(input.publicReply),
+    flow: null,
   };
   if (!rule.triggers.includes("comment")) rule.mediaId = rule.publicReply = null;
 
   const errors: RuleErrors = {};
+  if (input.flow) {
+    rule.flow = cleanFlow(typeof input.flow === "string" ? safeJson(input.flow) : input.flow);
+    rule.buttonTitle = rule.buttonUrl = null;
+    const first = rule.flow && nextMessage(rule.flow, "start", "next");
+    const step = first && rule.flow!.nodes[first.node];
+    rule.message = step?.type === "message" ? step.text : "";
+    const error = rule.flow ? flowError(rule.flow, rule.triggers.includes("comment")) : "This flow is not valid.";
+    if (error) errors.flow = error;
+  }
   if (!rule.triggers.length || triggers.some((trigger) => !TRIGGERS.includes(trigger as Trigger))) errors.triggers = "Choose at least one place: comment, message or story.";
   if (!keywords.length) errors.keywords = "Add at least one keyword, or * to answer everything.";
   else if (keywords.length > LIMITS.keywords) errors.keywords = "Use up to 20 keywords.";
   else if (keywords.some((keyword) => keyword.length > LIMITS.keyword)) errors.keywords = "Keep each keyword under 50 characters.";
   else if (keywords.some((keyword) => keyword !== "*" && !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(keyword))) errors.keywords = "Each keyword needs a letter, a number or an emoji.";
   if (rule.mediaId && !/^\d{1,30}$/.test(rule.mediaId)) errors.mediaId = "Choose a post from the list.";
-  if (!rule.message) errors.message = "Write the message people will receive.";
+  if (!input.flow && !rule.message) errors.message = "Write the message people will receive.";
   else if (rule.message.length > LIMITS.message) errors.message = "Keep the message under 640 characters.";
   if (rule.buttonTitle && !rule.buttonUrl) errors.buttonUrl = "Add the link this button opens.";
   if (rule.buttonUrl && !rule.buttonTitle) errors.buttonTitle = "Add the text shown on the button.";
@@ -61,6 +73,14 @@ export function parseRule(input: Record<string, unknown>): { rule: RuleInput; er
   if (rule.buttonUrl && !(URL.canParse(rule.buttonUrl) && new URL(rule.buttonUrl).protocol === "https:")) errors.buttonUrl = "Use a full link that starts with https://";
   if (rule.publicReply && rule.publicReply.length > LIMITS.publicReply) errors.publicReply = "Keep the public reply under 300 characters.";
   return { rule, errors: Object.keys(errors).length ? errors : null };
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 // "Información" and "INFORMACION" are the same keyword. Only Latin accents are dropped: in other scripts the marks matter.
@@ -106,6 +126,7 @@ const toRule = (row: Row): Rule => ({
   buttonTitle: row.button_title,
   buttonUrl: row.button_url,
   publicReply: row.public_reply,
+  flow: row.flow ? JSON.parse(row.flow) : null,
 });
 
 export async function listRules(env: Env): Promise<Rule[]> {
@@ -120,16 +141,16 @@ export async function getRule(env: Env, id: number): Promise<Rule | null> {
 export async function saveRule(env: Env, rule: RuleInput, id?: number): Promise<number> {
   const values = [
     Number(rule.enabled), JSON.stringify(rule.triggers), JSON.stringify(rule.keywords), rule.mediaId,
-    rule.message, rule.buttonTitle, rule.buttonUrl, rule.publicReply,
+    rule.message, rule.buttonTitle, rule.buttonUrl, rule.publicReply, rule.flow && JSON.stringify(rule.flow),
   ];
   if (id) {
     await env.DB.prepare(
-      "UPDATE rules SET enabled = ?, triggers = ?, keywords = ?, media_id = ?, message = ?, button_title = ?, button_url = ?, public_reply = ? WHERE id = ?",
+      "UPDATE rules SET enabled = ?, triggers = ?, keywords = ?, media_id = ?, message = ?, button_title = ?, button_url = ?, public_reply = ?, flow = ? WHERE id = ?",
     ).bind(...values, id).run();
     return id;
   }
   const row = await env.DB.prepare(
-    "INSERT INTO rules (enabled, triggers, keywords, media_id, message, button_title, button_url, public_reply, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    "INSERT INTO rules (enabled, triggers, keywords, media_id, message, button_title, button_url, public_reply, flow, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
   ).bind(...values, Date.now()).first<number>("id");
   return row!;
 }

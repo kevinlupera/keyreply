@@ -45,13 +45,14 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 ## What it does
 
 - Answers keywords in comments, DMs and story replies, with text and an optional link button.
+- Builds flows on a visual canvas: ask with buttons, send a different answer for each one, and follow up hours later.
 - Replies in public under the comment too, only after the DM is sent.
 - Listens on every post or just one.
 - Waits and tries again when Instagram asks to slow down.
 - Shows replies by day, rule and place, and why something failed.
 - Works in English and Spanish. It follows the browser, and you can change it in Setup.
 
-It does not have an inbox, multi-step flows, AI answers or several accounts per install.
+It does not have an inbox, AI answers or several accounts per install.
 
 ## Limits
 

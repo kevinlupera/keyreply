@@ -8,12 +8,13 @@ import { secureHeaders } from "hono/secure-headers";
 import { authPost, createAuth, hasOwner } from "./auth";
 import { safeEqual, validSignature } from "./crypto";
 import { LANGUAGES, type Language, type Message, type Text } from "./i18n";
-import { connect, disconnect, recentMedia } from "./meta";
+import type { Flow } from "./flow";
+import { connect, disconnect, recentMedia, subscribe } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
 import { loadStats } from "./stats";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
-import { ActivityPage, ClaimPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
+import { ActivityPage, ClaimPage, FlowPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -168,16 +169,51 @@ async function showForm(c: Context<App>, rule: Partial<RuleInput>, id?: number, 
     errors ? 422 : 200,
   );
 }
+const newFlow = (text = "", link?: { label: string; url: string }): Flow => ({
+  start: { x: 0, y: 0 },
+  nodes: { first: { type: "message", text, buttons: link ? [{ id: "link", ...link }] : [], x: 340, y: 0 } },
+  wires: { "start:next": "first" },
+});
+async function showFlow(c: Context<App>, rule: Partial<RuleInput> & { flow: Flow }, options: { id?: number; error?: Text; arrange?: boolean } = {}) {
+  const connection = await loadConnection(c.env);
+  if (!connection) return c.redirect("/setup");
+  const { id, error, arrange = false } = options;
+  // How many messages each step sent, and how many people took each button.
+  const { results } = await c.env.DB.prepare(
+    "SELECT node AS key, COUNT(*) AS total FROM sends WHERE rule_id = ?1 AND status = 'sent' AND node IS NOT NULL GROUP BY 1 UNION ALL SELECT via, COUNT(*) FROM sends WHERE rule_id = ?1 AND kind = 'tap' GROUP BY 1",
+  ).bind(id ?? 0).all<{ key: string; total: number }>();
+  const counts = Object.fromEntries(results.map((row) => [row.key, row.total]));
+  return page(c, <FlowPage rule={rule} id={id} media={await recentMedia(connection)} counts={counts} arrange={arrange} unsaved={Boolean(error)} error={error} />, error ? 422 : 200);
+}
+app.get("/flows/new", (c) => showFlow(c, { triggers: ["comment"], flow: newFlow() }));
 app.get("/rules/new", (c) => showForm(c, { triggers: ["comment"] }));
 app.get("/rules/:id", async (c) => {
   const rule = await getRule(c.env, ruleId(c));
-  return rule ? showForm(c, rule, rule.id) : c.notFound();
+  if (!rule) return c.notFound();
+  if (rule.flow) return showFlow(c, { ...rule, flow: rule.flow }, { id: rule.id });
+  if (c.req.query("flow") === undefined) return showForm(c, rule, rule.id);
+  const link = rule.buttonUrl ? { label: rule.buttonTitle!, url: rule.buttonUrl } : undefined;
+  return showFlow(c, { ...rule, flow: newFlow(rule.message, link) }, { id: rule.id });
 });
+// Installs from before flows did not ask Instagram for button taps. Without them a flow goes silent at its first button.
+async function turnOnTaps(c: Context<App>): Promise<Text | null> {
+  if ((await getSetting(c.env, "taps")) === "on") return null;
+  const connection = await loadConnection(c.env);
+  if (!connection) return "Instagram did not turn on button taps. Try again in a minute.";
+  const problem = await subscribe(c.env, new URL(c.req.url).origin, connection);
+  if (problem) console.error(problem.text, problem.vars);
+  return problem && "Instagram did not turn on button taps. Try again in a minute.";
+}
 const submit = async (c: Context<App>, id?: number) => {
   const current = id ? await getRule(c.env, id) : null;
   if (id && !current) return c.notFound();
   const { rule, errors } = parseRule({ ...(await c.req.parseBody({ all: true })), enabled: current?.enabled ?? true });
+  if (errors && rule.flow) return showFlow(c, { ...rule, flow: rule.flow }, { id, error: Object.values(errors)[0] });
   if (errors) return showForm(c, rule, id, errors);
+  if (rule.flow) {
+    const problem = await turnOnTaps(c);
+    if (problem) return showFlow(c, { ...rule, flow: rule.flow }, { id, error: problem });
+  }
   await saveRule(c.env, rule, id);
   return c.redirect("/", 303);
 };
@@ -253,7 +289,7 @@ api.get("/status", async (c) => {
   });
 });
 api.get("/activity", async (c) => c.json((await recentSends(c.env)).map((send) => ({
-  at: new Date(send.created_at).toISOString(), ruleId: send.rule_id, kind: send.kind, username: send.username,
+  at: new Date(send.created_at).toISOString(), ruleId: send.rule_id, step: send.node, kind: send.kind, username: send.username,
   status: send.status, reason: send.reason, publicReply: send.public_reply,
 }))));
 api.get("/media", async (c) => {
@@ -264,6 +300,8 @@ api.get("/rules", async (c) => c.json(await listRules(c.env)));
 api.post("/rules", async (c) => {
   const { rule, errors } = parseRule(await readBody(c));
   if (errors) return c.json({ errors }, 422);
+  const problem = rule.flow && (await turnOnTaps(c));
+  if (problem) return c.json({ errors: { flow: problem } }, 502);
   return c.json({ id: await saveRule(c.env, rule), ...rule }, 201);
 });
 api.patch("/rules/:id", async (c) => {
@@ -271,6 +309,8 @@ api.patch("/rules/:id", async (c) => {
   if (!current) return c.json({ error: "No such rule" }, 404);
   const { rule, errors } = parseRule({ ...current, ...(await readBody(c)) });
   if (errors) return c.json({ errors }, 422);
+  const problem = rule.flow && (await turnOnTaps(c));
+  if (problem) return c.json({ errors: { flow: problem } }, 502);
   return c.json({ id: await saveRule(c.env, rule, current.id), ...rule });
 });
 api.delete("/rules/:id", async (c) => {

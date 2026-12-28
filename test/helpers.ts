@@ -16,7 +16,7 @@ const realFetch = globalThis.fetch;
 
 export async function setup({ connected = true } = {}) {
   const sqlite = new Database(":memory:");
-  sqlite.exec("PRAGMA foreign_keys = ON;" + ["0001_init", "0002_auth"].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8")).join("\n"));
+  sqlite.exec("PRAGMA foreign_keys = ON;" + ["0001_init", "0002_auth", "0003_flows"].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8")).join("\n"));
   const statement = (sql: string, values: any[] = []): any => ({
     bind: (...next: any[]) => statement(sql, next),
     run: async () => ({ meta: { changes: sqlite.query(sql).run(...values).changes } }),
@@ -40,7 +40,7 @@ export async function setup({ connected = true } = {}) {
         if (options?.delaySeconds) delays.push(options.delaySeconds);
       },
       sendBatch: async (jobs: any[]) => {
-        for (const job of jobs) await env.SEND_QUEUE.send(job.body);
+        for (const job of jobs) await env.SEND_QUEUE.send(job.body, job);
       },
     },
     ADMIN_PASSWORD: "correct horse battery",
@@ -84,6 +84,7 @@ export async function setup({ connected = true } = {}) {
     const reply = t.answer(call);
     return reply instanceof Response ? reply : Response.json(reply, { status: reply.error ? 400 : 200 });
   }) as any;
+  if (connected) sqlite.exec("INSERT INTO settings VALUES ('taps', 'on')");
   if (connected) await saveConnection(env, { appId: "1", accountId: ACCOUNT, username: "mybrand", contactEmail: "a@b.co", appSecret: SECRET, token: TOKEN });
   return t;
 }
@@ -97,5 +98,9 @@ export const comment = (text: string, { person = "p1", id = crypto.randomUUID(),
 export const message = (text: string, person = "p1", extra = {}) => ({
   object: "instagram",
   entry: [{ id: ACCOUNT, messaging: [{ sender: { id: person }, recipient: { id: ACCOUNT }, message: { mid: crypto.randomUUID(), text, ...extra } }] }],
+});
+export const tap = (sendId: number, exit: string, person = "p1") => ({
+  object: "instagram",
+  entry: [{ id: ACCOUNT, messaging: [{ sender: { id: person }, recipient: { id: ACCOUNT }, postback: { mid: crypto.randomUUID(), title: "x", payload: `f:${sendId}:${exit}` } }] }],
 });
 export const rule = (extra = {}) => ({ triggers: ["comment", "message", "story"], keywords: "guide", message: "Here it is", ...extra });

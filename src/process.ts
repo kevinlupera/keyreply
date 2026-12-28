@@ -1,10 +1,14 @@
-import { parseEvents, readOutcome, sendPublicReply, sendReply } from "./meta";
-import { getRule, listRules, matchRule } from "./rules";
+import { continuesAlone, nextMessage } from "./flow";
+import type { Text } from "./i18n";
+import { type Content, type Tap, parseEvents, parseTaps, readOutcome, sendPublicReply, sendReply } from "./meta";
+import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+type Send = Record<string, any>;
 
 // Runs before Meta gets its 200. Anything that throws here makes Meta deliver the event again.
 export async function receive(env: Env, connection: Connection, payload: unknown): Promise<void> {
@@ -13,25 +17,45 @@ export async function receive(env: Env, connection: Connection, payload: unknown
     "INSERT INTO settings (key, value) VALUES ('last_event_at', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1 WHERE CAST(value AS INTEGER) < ?2",
   ).bind(String(now), now - MINUTE).run();
 
+  for (const tap of parseTaps(payload, connection.accountId)) await receiveTap(env, tap, now);
+
+  const incoming = parseEvents(payload, connection.accountId);
+  const writers = [...new Set(incoming.filter((event) => !event.commentId).map((event) => event.personId))];
+  // They are talking to a person now: an automatic follow-up in the middle would be out of place.
+  if (writers.length) {
+    await env.DB.prepare(
+      "UPDATE sends SET status = 'stopped', reason = ?1, updated_at = ?2 WHERE status = 'scheduled' AND person_id IN (SELECT value FROM json_each(?3))",
+    ).bind("The person wrote something else, so the flow stopped here." satisfies Text, now, JSON.stringify(writers)).run();
+  }
+
   const rules = await listRules(env);
   const rows = new Map<string, Record<string, unknown>>();
-  for (const event of parseEvents(payload, connection.accountId)) {
+  for (const event of incoming) {
     const match = matchRule(rules, event);
     if (!match) continue;
+    const first = match.rule.flow && nextMessage(match.rule.flow, "start", "next");
+    if (match.rule.flow && !first) continue;
     // Comments: once a day per person and rule. Someone who writes again by DM expects an answer, so there
     // the pause only breaks loops with other bots; "*" would answer every line of a chat, so it waits a day too.
     const pause = event.commentId || match.catchAll ? DAY : MINUTE;
     const { eventId, kind, personId, username, commentId } = event;
     const key = `${match.rule.id} ${personId}`;
-    if (!rows.has(key)) rows.set(key, { eventId, kind, personId, username, commentId, ruleId: match.rule.id, since: now - pause });
+    if (!rows.has(key)) {
+      rows.set(key, {
+        eventId, kind, personId, username, commentId, ruleId: match.rule.id, since: now - pause,
+        node: first?.node ?? null, dueAt: first?.hours ? now + first.hours * HOUR : null,
+        windowAt: commentId ? null : now, // a comment does not open Instagram's 24 hours
+      });
+    }
   }
   if (!rows.size) return;
 
   // One statement for the whole delivery: Meta can send 1,000 events at once, and D1 limits queries per request.
   const events = JSON.stringify([...rows.values()]);
   await env.DB.prepare(
-    `INSERT INTO sends (event_id, rule_id, kind, person_id, username, comment_id, created_at, updated_at)
-     SELECT value ->> 'eventId', value ->> 'ruleId', value ->> 'kind', value ->> 'personId', value ->> 'username', value ->> 'commentId', ?2, ?2
+    `INSERT INTO sends (event_id, rule_id, kind, person_id, username, comment_id, node, due_at, window_at, status, created_at, updated_at)
+     SELECT value ->> 'eventId', value ->> 'ruleId', value ->> 'kind', value ->> 'personId', value ->> 'username', value ->> 'commentId',
+       value ->> 'node', value ->> 'dueAt', value ->> 'windowAt', IIF(value ->> 'dueAt' IS NULL, 'queued', 'scheduled'), ?2, ?2
      FROM json_each(?1)
      WHERE NOT EXISTS (
        SELECT 1 FROM sends JOIN rules ON rules.id = sends.rule_id
@@ -42,11 +66,40 @@ export async function receive(env: Env, connection: Connection, payload: unknown
   ).bind(events, now).run();
   // Read back instead of trusting the insert: a redelivered event saved earlier may never have reached the queue.
   const { results } = await env.DB.prepare(
-    "SELECT id FROM sends WHERE status = 'queued' AND event_id IN (SELECT value ->> 'eventId' FROM json_each(?))",
-  ).bind(events).all<{ id: number }>();
-  for (let i = 0; i < results.length; i += 100) {
-    await env.SEND_QUEUE.sendBatch(results.slice(i, i + 100).map(({ id }) => ({ body: { sendId: id } })));
+    "SELECT id, due_at FROM sends WHERE status IN ('queued', 'scheduled') AND event_id IN (SELECT value ->> 'eventId' FROM json_each(?))",
+  ).bind(events).all<{ id: number; due_at: number | null }>();
+  await enqueue(env, results);
+}
+
+const secondsUntil = (time: number | null) => Math.max(0, Math.ceil(((time ?? 0) - Date.now()) / 1000));
+
+async function enqueue(env: Env, rows: { id: number; due_at: number | null }[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += 100) {
+    await env.SEND_QUEUE.sendBatch(rows.slice(i, i + 100).map(({ id, due_at }) => ({ body: { sendId: id }, delaySeconds: secondsUntil(due_at) })));
   }
+}
+
+async function receiveTap(env: Env, tap: Tap, now: number): Promise<void> {
+  const from = await env.DB.prepare("SELECT * FROM sends WHERE id = ? AND person_id = ?").bind(tap.sendId, tap.personId).first<Send>();
+  const rule = from?.rule_id ? await getRule(env, from.rule_id) : null;
+  if (!from?.node || !rule?.enabled) return;
+  await follow(env, rule, from, tap.exit, "tap", now);
+}
+
+// Saves and queues the message that comes after a step. The event id names the step's row and the exit, so doing
+// it again, after a second tap or an interrupted run, never sends it twice.
+async function follow(env: Env, rule: Rule, from: Send, exit: string, kind: "tap" | "flow", windowAt: number | null): Promise<void> {
+  const next = rule.flow && nextMessage(rule.flow, from.node, exit);
+  if (!next) return;
+  const now = Date.now();
+  const eventId = `flow:${from.id}:${exit}`;
+  const dueAt = next.hours ? now + next.hours * HOUR : null;
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO sends (event_id, rule_id, kind, person_id, username, node, via, due_at, window_at, status, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)`,
+  ).bind(eventId, rule.id, kind, from.person_id, from.username, next.node, `${from.node}:${exit}`, dueAt, windowAt, dueAt ? "scheduled" : "queued", now).run();
+  const saved = await env.DB.prepare("SELECT id, due_at FROM sends WHERE event_id = ? AND status IN ('queued', 'scheduled')").bind(eventId).first<{ id: number; due_at: number | null }>();
+  if (saved) await enqueue(env, [saved]);
 }
 
 type Hold = { until: number; strikes: number };
@@ -58,13 +111,13 @@ export async function consume(env: Env, batch: MessageBatch<SendJob>): Promise<v
   // Sent again as a new message, not retried: Queues silently discards a message after 100 retries, and a
   // viral post can wait through more pauses than that.
   const wait = async (job: Message<SendJob>, until: number) => {
-    await env.SEND_QUEUE.send(job.body, { delaySeconds: Math.ceil((until - Date.now()) / 1000) });
+    await env.SEND_QUEUE.send(job.body, { delaySeconds: secondsUntil(until) });
     job.ack();
   };
 
   for (const job of batch.messages) {
     if (!connection) {
-      const open = await env.DB.prepare("SELECT 1 FROM sends WHERE id = ? AND status IN ('queued', 'waiting')").bind(job.body.sendId).first();
+      const open = await env.DB.prepare("SELECT 1 FROM sends WHERE id = ? AND status IN ('queued', 'waiting', 'scheduled')").bind(job.body.sendId).first();
       if (open) await wait(job, Date.now() + 10 * MINUTE);
       else job.ack();
       continue;
@@ -74,6 +127,10 @@ export async function consume(env: Env, batch: MessageBatch<SendJob>): Promise<v
       continue;
     }
     const outcome = await deliver(env, connection, job.body.sendId);
+    if (typeof outcome === "number") {
+      await wait(job, outcome); // came before its time
+      continue;
+    }
     if (outcome === "waiting") {
       // ponytail: one pause for everything, although Instagram may still accept people who already have a chat.
       const strikes = (hold?.strikes ?? 0) + 1;
@@ -91,42 +148,75 @@ export async function consume(env: Env, batch: MessageBatch<SendJob>): Promise<v
   }
 }
 
-async function deliver(env: Env, connection: Connection, sendId: number): Promise<string> {
+function contentOf(rule: Rule, send: Send): Content | null {
+  if (!rule.flow) return send.node ? null : { text: rule.message, buttons: rule.buttonUrl ? [{ title: rule.buttonTitle!, url: rule.buttonUrl }] : [] };
+  const step = rule.flow.nodes[send.node];
+  if (step?.type !== "message") return null;
+  return { text: step.text, buttons: step.buttons.map(({ id, label, url }) => (url ? { title: label, url } : { title: label, payload: `f:${send.id}:${id}` })) };
+}
+
+// Returns how it went, or the time to come back if it is a step that is not due yet.
+async function deliver(env: Env, connection: Connection, sendId: number): Promise<string | number> {
   const finish = async (status: string, reason: string | null) => {
     await env.DB.prepare("UPDATE sends SET status = ?, reason = ?, updated_at = ? WHERE id = ?").bind(status, reason, Date.now(), sendId).run();
     return status;
   };
+  const fail = (reason: Text) => finish("failed", reason);
+
   // Read first: if the database fails here, nothing was taken and the job runs again.
-  const rule = await env.DB.prepare("SELECT rule_id FROM sends WHERE id = ?").bind(sendId).first<number>("rule_id").then((id) => (id ? getRule(env, id) : null));
-  // Taken before sending. If the Worker dies midway the row stays "sending" and is never sent twice.
-  const send = await env.DB.prepare(
-    "UPDATE sends SET status = 'sending', updated_at = ? WHERE id = ? AND status IN ('queued', 'waiting') RETURNING *",
-  ).bind(Date.now(), sendId).first<Record<string, any>>();
+  const send = await env.DB.prepare("SELECT * FROM sends WHERE id = ?").bind(sendId).first<Send>();
   if (!send) return "done";
+  const rule = send.rule_id ? await getRule(env, send.rule_id) : null;
+  if (send.status === "sent") {
+    // Sent, but the run may have stopped before the next step was saved. Following again changes nothing if it was.
+    if (rule) await advance(env, rule, send);
+    return "done";
+  }
+  if (send.status === "scheduled" && send.due_at > Date.now() + 2000) return send.due_at;
 
-  if (!rule?.enabled) return finish("failed", "The rule was turned off or deleted before this was sent.");
-  if (Date.now() - send.created_at > (send.comment_id ? 3 * DAY : DAY)) return finish("failed", "It waited too long, and Instagram no longer allows this reply.");
+  // Taken before sending. If the Worker dies midway the row stays "sending" and is never sent twice.
+  const taken = await env.DB.prepare(
+    "UPDATE sends SET status = 'sending', updated_at = ? WHERE id = ? AND status IN ('queued', 'waiting', 'scheduled') RETURNING id",
+  ).bind(Date.now(), sendId).first();
+  if (!taken) return "done";
 
-  const outcome = readOutcome(await sendReply(connection, rule, { personId: send.person_id, commentId: send.comment_id }));
+  if (!rule?.enabled) return fail("The rule was turned off or deleted before this was sent.");
+  const content = contentOf(rule, send);
+  if (!content) return fail("The flow changed before this step.");
+  if (send.window_at && Date.now() - send.window_at > DAY) return fail("More than 24 hours passed since their last reply, and Instagram no longer allows this.");
+  if (Date.now() - (send.due_at ?? send.created_at) > (send.comment_id ? 3 * DAY : DAY)) return fail("It waited too long, and Instagram no longer allows this reply.");
+
+  const outcome = readOutcome(await sendReply(connection, content, { personId: send.person_id, commentId: send.comment_id }));
   await finish(outcome.status, outcome.reason);
   if (outcome.reconnect) await setSetting(env, "connection_error", outcome.reason);
+  if (outcome.status !== "sent") return outcome.status;
 
   // Only after a confirmed message, so the public reply never promises something that did not arrive.
   // Instagram does not allow public replies during a live video.
-  if (outcome.status === "sent" && send.kind === "comment" && rule.publicReply) {
+  if (send.kind === "comment" && rule.publicReply) {
     const reply = await sendPublicReply(connection, send.comment_id, rule.publicReply);
     await env.DB.prepare("UPDATE sends SET public_reply = ? WHERE id = ?").bind(reply.body.id ? "sent" : "failed", sendId).run();
   }
+  await advance(env, rule, send);
   return outcome.status;
+}
+
+// A message with buttons waits for a tap. Any other goes on by itself.
+async function advance(env: Env, rule: Rule, send: Send): Promise<void> {
+  const step = rule.enabled && rule.flow?.nodes[send.node];
+  if (step && continuesAlone(step)) await follow(env, rule, send, "next", "flow", send.window_at);
 }
 
 export async function housekeeping(env: Env): Promise<void> {
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare("UPDATE sends SET status = 'unknown', reason = 'KeyReply was interrupted while sending. It may have arrived.' WHERE status = 'sending' AND updated_at < ?").bind(now - 20 * MINUTE),
-    env.DB.prepare("UPDATE sends SET status = 'failed', reason = 'It waited too long to be sent.' WHERE status IN ('queued', 'waiting') AND created_at < ?").bind(now - 4 * DAY),
+    env.DB.prepare("UPDATE sends SET status = 'failed', reason = 'It waited too long to be sent.' WHERE status IN ('queued', 'waiting', 'scheduled') AND created_at < ?").bind(now - 4 * DAY),
     env.DB.prepare("DELETE FROM sends WHERE created_at < ?").bind(now - 30 * DAY),
   ]);
+  // Steps whose time came and went without the queue bringing them back.
+  const { results } = await env.DB.prepare("SELECT id, due_at FROM sends WHERE status = 'scheduled' AND due_at < ? LIMIT 1000").bind(now - 10 * MINUTE).all<{ id: number; due_at: number }>();
+  await enqueue(env, results);
   await env.DB.batch([
     // Expired sessions, and the addresses that sign-in limits keep.
     env.DB.prepare("DELETE FROM session WHERE expiresAt < ?").bind(new Date(now).toISOString()),

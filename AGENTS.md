@@ -39,6 +39,8 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 | `src/index.tsx` | Routes, JSON API, queue and cron entry points |
 | `src/auth.ts` | Better Auth: one owner account, sessions in D1. `ADMIN_PASSWORD` creates and recovers it |
 | `src/process.ts` | Event to queued send, delivery, pauses, cleanup |
+| `public/flow-model.js` | What a flow is and when it can be delivered. Shared by the Worker and the editor |
+| `public/flow.js`, `public/flow.css` | The flow editor. The only part of the panel that needs JavaScript |
 | `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
 | `src/rules.ts` | Validation, matching and storage of rules |
 | `src/i18n.ts` | Spanish for every text in the panel; the English text is the key |
@@ -57,6 +59,8 @@ Every text people see goes through `t("...")` and has its Spanish in `src/i18n.t
 - **Only rate limits are retried**, and one pause applies to the whole queue. Put the job back with `send`, not `retry`: Queues discards a message after 100 retries.
 - **Save, then answer 200.** If saving or queueing fails, the webhook answers 500 so Meta delivers again.
 - **Never answer ourselves**: skip echoes and the account's own comments.
+- **Each message of a flow is its own row** in `sends`. Its event id is `flow:<previous row>:<exit>`, so a second tap or an interrupted run cannot send it again.
+- **Texts shown by the editor** are listed in `EDITOR_TEXTS` in `src/views.tsx`.
 - **The public reply goes out only after a confirmed DM.**
 - **Do not store or log what people write.**
 - Verify `X-Hub-Signature-256` over the raw body before parsing it.
