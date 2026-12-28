@@ -94,7 +94,8 @@ export function problems(flow, { fromComment }) {
  */
 export function cleanFlow(input) {
   const isObject = (/** @type {any} */ value) => value && typeof value === "object" && !Array.isArray(value);
-  const id = /^[\w-]{1,20}$/;
+  // Not "constructor" and the like: plain objects already have those.
+  const id = { test: (/** @type {any} */ value) => typeof value === "string" && /^[\w-]{1,20}$/.test(value) && !(value in {}) };
   const place = (/** @type {any} */ value) => ({ x: Math.round(Number(value?.x)) || 0, y: Math.round(Number(value?.y)) || 0 });
   if (!isObject(input) || !isObject(input.nodes) || !isObject(input.wires)) return null;
   const entries = Object.entries(input.nodes);

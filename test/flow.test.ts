@@ -75,6 +75,7 @@ describe("running", () => {
     await t.drain();
     await t.deliver(tap(1, "v60"));
     await t.drain();
+    setSystemTime((now += 60_000));
     await t.deliver(message("thanks!"));
     later(2);
     await t.drain();
@@ -142,6 +143,74 @@ describe("running", () => {
     await worker.scheduled({} as any, t.env);
     await t.drain();
     expect(texts()).toEqual(["one"]);
+  });
+});
+
+describe("found in review", () => {
+  const delayed = (...hours: number[]) => ({
+    nodes: { ...Object.fromEntries(hours.map((count, i) => [`w${i}`, { type: "wait", hours: count }])), end: say("later") },
+    wires: { "start:next": "w0", ...Object.fromEntries(hours.map((_, i) => [`w${i}:next`, i + 1 < hours.length ? `w${i + 1}` : "end"])) },
+  });
+  test("waits adding up to more than a day do not block the queue", async () => {
+    await add(delayed(23, 23), { triggers: ["comment"] });
+    await add({ nodes: { a: say("quick") }, wires: { "start:next": "a" } }, { keywords: "other" });
+    expect((await t.deliver(comment("guide"))).status).toBe(200);
+    await t.deliver(comment("other", { person: "p2" }));
+    await t.drain();
+    expect(texts()).toEqual(["quick"]);
+    later(24);
+    await t.drain();
+    await worker.scheduled({} as any, t.env);
+    expect(texts()).toEqual(["quick"]);
+    later(22);
+    await t.drain();
+    expect(texts()).toEqual(["quick", "later"]);
+  });
+  test("a webhook delivered twice does not cancel its own wait", async () => {
+    await add(delayed(1));
+    const event = message("guide");
+    await t.deliver(event);
+    setSystemTime((now += 5000));
+    await t.deliver(event);
+    later(1);
+    await t.drain();
+    expect(texts()).toEqual(["later"]);
+  });
+  test("nor when the first delivery failed to reach the queue", async () => {
+    await add(delayed(1));
+    const event = message("guide"), sendBatch = t.env.SEND_QUEUE.sendBatch;
+    t.env.SEND_QUEUE.sendBatch = async () => { throw new Error("queue down"); };
+    expect((await t.deliver(event)).status).toBe(500);
+    t.env.SEND_QUEUE.sendBatch = sendBatch;
+    setSystemTime((now += 5000));
+    expect((await t.deliver(event)).status).toBe(200);
+    later(1);
+    await t.drain();
+    expect(texts()).toEqual(["later"]);
+  });
+  test("a photo cancels the wait like a text does, and a tap or our own message does not", async () => {
+    await add(delayed(1));
+    for (const person of ["photo", "quiet"]) await t.deliver(message("guide", person));
+    setSystemTime((now += 60_000));
+    await t.deliver(message("", "photo", { text: undefined, attachments: [{ type: "image" }] }));
+    await t.deliver(message("hi", "quiet", { is_echo: true }));
+    await t.deliver(tap(2, "nothing", "quiet"));
+    expect(t.sends().map((send) => [send.person_id, send.status])).toEqual([["photo", "stopped"], ["quiet", "scheduled"]]);
+  });
+  test("writing also cancels a follow-up that was held by a limit", async () => {
+    await add(delayed(1));
+    await t.deliver(message("guide"));
+    later(1);
+    t.answer = () => ({ error: { code: 4 } });
+    await t.drain();
+    expect(t.sends()[0].status).toBe("waiting");
+    setSystemTime((now += 60_000));
+    await t.deliver(message("never mind"));
+    expect(t.sends()[0].status).toBe("stopped");
+  });
+  test.each(["__proto__", "constructor", "toString"])("a step called %s is refused", async (name) => {
+    const body = `{"triggers":["comment"],"keywords":"guide","flow":{"nodes":{"a":{"type":"message","text":"x"},"${name}":{"type":"message","text":"y"}},"wires":{"start:next":"a"}}}`;
+    expect((await t.admin("/api/rules", { method: "POST", body, headers: { "Content-Type": "application/json" } })).status).toBe(422);
   });
 });
 

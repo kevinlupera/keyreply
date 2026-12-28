@@ -1,6 +1,6 @@
 import { continuesAlone, nextMessage } from "./flow";
 import type { Text } from "./i18n";
-import { type Content, type Tap, parseEvents, parseTaps, readOutcome, sendPublicReply, sendReply } from "./meta";
+import { type Content, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
 
@@ -20,11 +20,13 @@ export async function receive(env: Env, connection: Connection, payload: unknown
   for (const tap of parseTaps(payload, connection.accountId)) await receiveTap(env, tap, now);
 
   const incoming = parseEvents(payload, connection.accountId);
-  const writers = [...new Set(incoming.filter((event) => !event.commentId).map((event) => event.personId))];
-  // They are talking to a person now: an automatic follow-up in the middle would be out of place.
+  const writers = parseWriters(payload, connection.accountId);
+  // They are talking to a person now: an automatic follow-up in the middle would be out of place. Only what was
+  // planned before they wrote: Instagram can deliver an old message again, even the one that started the flow.
   if (writers.length) {
     await env.DB.prepare(
-      "UPDATE sends SET status = 'stopped', reason = ?1, updated_at = ?2 WHERE status = 'scheduled' AND person_id IN (SELECT value FROM json_each(?3))",
+      `UPDATE sends SET status = 'stopped', reason = ?1, updated_at = ?2 WHERE (status = 'scheduled' OR (status = 'waiting' AND due_at IS NOT NULL))
+       AND created_at < (SELECT MAX(value ->> 'at') FROM json_each(?3) WHERE value ->> 'personId' = person_id)`,
     ).bind("The person wrote something else, so the flow stopped here." satisfies Text, now, JSON.stringify(writers)).run();
   }
 
@@ -71,7 +73,8 @@ export async function receive(env: Env, connection: Connection, payload: unknown
   await enqueue(env, results);
 }
 
-const secondsUntil = (time: number | null) => Math.max(0, Math.ceil(((time ?? 0) - Date.now()) / 1000));
+// A day is the longest delay Queues accepts. A job that comes back early is simply put back.
+const secondsUntil = (time: number | null) => Math.min(86_400, Math.max(0, Math.ceil(((time ?? 0) - Date.now()) / 1000)));
 
 async function enqueue(env: Env, rows: { id: number; due_at: number | null }[]): Promise<void> {
   for (let i = 0; i < rows.length; i += 100) {
@@ -211,7 +214,7 @@ export async function housekeeping(env: Env): Promise<void> {
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare("UPDATE sends SET status = 'unknown', reason = 'KeyReply was interrupted while sending. It may have arrived.' WHERE status = 'sending' AND updated_at < ?").bind(now - 20 * MINUTE),
-    env.DB.prepare("UPDATE sends SET status = 'failed', reason = 'It waited too long to be sent.' WHERE status IN ('queued', 'waiting', 'scheduled') AND created_at < ?").bind(now - 4 * DAY),
+    env.DB.prepare("UPDATE sends SET status = 'failed', reason = 'It waited too long to be sent.' WHERE status IN ('queued', 'waiting', 'scheduled') AND COALESCE(due_at, created_at) < ?").bind(now - 4 * DAY),
     env.DB.prepare("DELETE FROM sends WHERE created_at < ?").bind(now - 30 * DAY),
   ]);
   // Steps whose time came and went without the queue bringing them back.

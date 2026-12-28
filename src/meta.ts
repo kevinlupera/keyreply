@@ -89,6 +89,13 @@ export function sendReply(connection: Connection, { text, buttons }: Content, to
   return graph(connection.token, `/${connection.accountId}/messages`, { method: "POST", body: { recipient, message } });
 }
 
+// Everyone who wrote anything, photos and stickers included, and when.
+export function parseWriters(payload: unknown, accountId: string): { personId: string; at: number }[] {
+  return list(object(payload).entry).filter((entry) => String(entry.id) === accountId).flatMap((entry) => list(entry.messaging))
+    .filter(({ sender, message }) => object(message).mid && !message.is_echo && sender?.id && String(sender.id) !== accountId)
+    .map(({ sender, timestamp }) => ({ personId: String(sender.id), at: Number(timestamp) || Date.now() }));
+}
+
 export interface Tap { sendId: number; exit: string; personId: string }
 // A tapped button comes back with the payload it was sent with: "f:<send id>:<button id>".
 export function parseTaps(payload: unknown, accountId: string): Tap[] {

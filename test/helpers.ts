@@ -36,6 +36,7 @@ export async function setup({ connected = true } = {}) {
     API_LIMIT: { limit: async () => ({ success: true }) },
     SEND_QUEUE: {
       send: async (job: any, options?: any) => {
+        if (options?.delaySeconds > 86_400) throw new Error("Cloudflare Queues accepts delays of up to 24 hours");
         queue.push(job);
         if (options?.delaySeconds) delays.push(options.delaySeconds);
       },
@@ -97,7 +98,7 @@ export const comment = (text: string, { person = "p1", id = crypto.randomUUID(),
 });
 export const message = (text: string, person = "p1", extra = {}) => ({
   object: "instagram",
-  entry: [{ id: ACCOUNT, messaging: [{ sender: { id: person }, recipient: { id: ACCOUNT }, message: { mid: crypto.randomUUID(), text, ...extra } }] }],
+  entry: [{ id: ACCOUNT, messaging: [{ sender: { id: person }, recipient: { id: ACCOUNT }, timestamp: Date.now(), message: { mid: crypto.randomUUID(), text, ...extra } }] }],
 });
 export const tap = (sendId: number, exit: string, person = "p1") => ({
   object: "instagram",
