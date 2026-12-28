@@ -1,5 +1,6 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
+import { type Stats, words } from "./stats";
 import type { Rule, RuleErrors, RuleInput, Trigger } from "./rules";
 
 const PLACES: Record<Trigger, string> = { comment: "Comments", message: "Direct messages", story: "Story replies" };
@@ -73,7 +74,7 @@ export function RulesPage({ rules, sent, ...shell }: Shell & { rules: Rule[]; se
         {rules.map((rule) => (
           <li class={rule.enabled ? "rule" : "rule off"}>
             <div class="exchange">
-              <div class="bubble theirs">{rule.keywords.map((keyword) => (keyword === "*" ? "Anything" : keyword)).join(", ")}</div>
+              <div class="bubble theirs">{words(rule.keywords)}</div>
               <Reply rule={rule} />
             </div>
             <div class="rule-foot">
@@ -197,10 +198,79 @@ const When = ({ at }: { at: number }) => {
   return <time datetime={iso}>{iso.slice(0, 16).replace("T", " ")} UTC</time>;
 };
 
-export function ActivityPage({ sends, ...shell }: Shell & { sends: Record<string, any>[] }) {
+const dayName = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const count = (total: number) => `${total.toLocaleString("en-US")} ${total === 1 ? "reply" : "replies"}`;
+
+// Sizes go in SVG attributes, because the page's security policy blocks inline styles.
+function Days({ days }: { days: Stats["days"] }) {
+  const max = Math.max(...days.map((day) => day.sent), 1);
+  const best = days.reduce((top, day) => (day.sent > top.sent ? day : top));
+  const step = 100 / days.length;
+  return (
+    <figure class="sheet chart">
+      <figcaption><h2>Replies sent per day</h2></figcaption>
+      <div class="plot">
+        <span class="max">{max.toLocaleString("en-US")}</span>
+        <svg width="100%" height="160" role="img" aria-label={`Replies sent per day over 30 days. The best day was ${dayName(best.day)}, with ${best.sent}.`}>
+          {days.map(({ day, sent }, index) => (
+            <g data-tip={`${dayName(day)}: ${count(sent)}`}>
+              <rect class="hit" x={`${index * step}%`} width={`${step}%`} height="100%" />
+              {sent > 0 && <rect class="bar" x={`${(index + 0.12) * step}%`} width={`${step * 0.76}%`} y={`${100 - Math.max((sent / max) * 100, 2)}%`} height="110%" rx="4" />}
+            </g>
+          ))}
+        </svg>
+        <div class="ends"><span>{dayName(days[0].day)}</span><span>Today</span></div>
+      </div>
+      <details>
+        <summary>See the numbers</summary>
+        <table>
+          <thead><tr><th scope="col">Day</th><th scope="col">Replies sent</th></tr></thead>
+          <tbody>{days.filter((day) => day.sent).reverse().map((day) => <tr><th scope="row">{dayName(day.day)}</th><td>{day.sent}</td></tr>)}</tbody>
+        </table>
+      </details>
+    </figure>
+  );
+}
+
+function Bars({ title, rows }: { title: string; rows: { label: string; sent: number }[] }) {
+  const max = Math.max(...rows.map((row) => row.sent), 1);
+  return (
+    <figure class="sheet chart">
+      <figcaption><h2>{title}</h2></figcaption>
+      <ul class="bars">
+        {rows.map(({ label, sent }) => (
+          <li>
+            <span class="bar-label">{label}</span><span class="value">{sent.toLocaleString("en-US")}</span>
+            <svg width="100%" height="12" aria-hidden="true"><rect class="bar" width={`${(sent / max) * 100}%`} height="12" rx="4" /></svg>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+function Overview({ stats }: { stats: Stats }) {
+  const { sent = 0, waiting = 0, unknown = 0, failed = 0 } = stats.statuses;
+  const others = [waiting && `${waiting} waiting`, unknown && `${unknown} not confirmed`, failed && `${failed} failed`].filter(Boolean);
+  return (
+    <>
+      <p class="total"><b>{sent.toLocaleString("en-US")}</b> {sent === 1 ? "reply" : "replies"} sent in the last 30 days{others.length ? `, ${others.join(", ")}` : ""}</p>
+      {sent > 0 && (
+        <>
+          <Days days={stats.days} />
+          <div class="charts"><Bars title="By rule" rows={stats.rules} /><Bars title="Where people wrote" rows={stats.places} /></div>
+        </>
+      )}
+    </>
+  );
+}
+
+export function ActivityPage({ sends, stats, ...shell }: Shell & { sends: Record<string, any>[]; stats: Stats }) {
   return (
     <Panel title="Activity" current="/activity" {...shell}>
       <h1>Activity</h1>
+      {sends.length > 0 && <Overview stats={stats} />}
+      {sends.length > 0 && <h2>Latest replies</h2>}
       {sends.length ? (
         <ul class="activity">
           {sends.map((send) => (

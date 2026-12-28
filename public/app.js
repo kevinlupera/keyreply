@@ -13,6 +13,20 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
+for (const mark of document.querySelectorAll("[data-tip]")) {
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  tip.textContent = mark.dataset.tip;
+  mark.addEventListener("pointerenter", () => {
+    document.body.append(tip);
+    const box = mark.getBoundingClientRect();
+    const left = box.left + box.width / 2 - tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(8, Math.min(left, innerWidth - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${box.top - tip.offsetHeight - 6}px`;
+  });
+  mark.addEventListener("pointerleave", () => tip.remove());
+}
+
 const form = document.querySelector("[data-rule-form]");
 if (form) {
   const preview = document.querySelector(".preview");

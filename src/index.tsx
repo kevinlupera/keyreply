@@ -8,6 +8,7 @@ import { safeEqual, validSignature } from "./crypto";
 import { connect, disconnect, recentMedia } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
+import { loadStats } from "./stats";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
 import { ActivityPage, ClaimPage, LegalPage, LoginPage, NotReadyPage, RuleForm, RulesPage, SetupPage } from "./views";
 
@@ -191,7 +192,11 @@ const recentSends = async (env: Env) => (await env.DB.prepare(
 app.get("/activity", async (c) => {
   const connection = await loadConnection(c.env);
   if (!connection) return c.redirect("/setup");
-  return c.html(<ActivityPage account={connection.username} problem={await problem(c.env)} sends={await recentSends(c.env)} />);
+  // Cloudflare knows the visitor's time zone, so days start at their midnight.
+  const timeZone = String(c.req.raw.cf?.timezone ?? "UTC");
+  return c.html(
+    <ActivityPage account={connection.username} problem={await problem(c.env)} sends={await recentSends(c.env)} stats={await loadStats(c.env, timeZone)} />,
+  );
 });
 
 async function showSetup(c: Context<App>, error?: string, contactEmail?: string) {
