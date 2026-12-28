@@ -1,4 +1,4 @@
-import { type Flow, cleanFlow, flowError, nextMessage } from "./flow";
+import { type Flow, cleanFlow, firstMessage, flowError } from "./flow";
 import type { Text } from "./i18n";
 import type { Env } from "./store";
 
@@ -53,9 +53,7 @@ export function parseRule(input: Record<string, unknown>): { rule: RuleInput; er
   if (input.flow) {
     rule.flow = cleanFlow(typeof input.flow === "string" ? safeJson(input.flow) : input.flow);
     rule.buttonTitle = rule.buttonUrl = null;
-    const first = rule.flow && nextMessage(rule.flow, "start", "next");
-    const step = first && rule.flow!.nodes[first.node];
-    rule.message = step?.type === "message" ? step.text : "";
+    rule.message = (rule.flow && firstMessage(rule.flow)?.text) ?? "";
     const error = rule.flow ? flowError(rule.flow, rule.triggers.includes("comment")) : "This flow is not valid.";
     if (error) errors.flow = error;
   }

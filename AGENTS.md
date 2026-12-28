@@ -62,6 +62,7 @@ Every text people see goes through `t("...")` and has its Spanish in `src/i18n.t
 - **Save, then answer 200.** If saving or queueing fails, the webhook answers 500 so Meta delivers again.
 - **Never answer ourselves**: skip echoes and the account's own comments.
 - **Each message of a flow is its own row** in `sends`. Its event id is `flow:<previous row>:<exit>`, so a second tap or an interrupted run cannot send it again.
+- **A "follows you?" condition is answered when its row is delivered**, not when it is saved. The row moves on to the message the answer leads to. No answer from Instagram means "no".
 - **Texts shown by the editor** are listed in `EDITOR_TEXTS` in `src/views.tsx`.
 - **The public reply goes out only after a confirmed DM.**
 - **Do not store or log what people write.**

@@ -583,6 +583,8 @@ const EDITOR_TEXTS = [
   "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "Tapped a button", "That would go around forever.",
   "The flow was not saved. Fix the steps marked in red.", "The link must start with https://", "Then", "Wait", "When someone writes", "When tapped", "When they write", "Where", "Which post",
   "Write the button text.", "Write the message.",
+  "Check if they follow you", "Condition", "Connect both Yes and No.", "Does not follow", "Follows", "Follows you?", "Instagram cannot tell yet: without a button before this, they take No.",
+  "Instagram only says if someone follows you after they have written to you or tapped a button. If it does not say, they take the No path. After a comment, ask with a button first.", "No", "Yes",
 ] satisfies Text[];
 
 type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; numbers: RuleNumbers; arrange: boolean; unsaved: boolean; error?: Text };
@@ -684,7 +686,7 @@ export function LegalPage({ page, account, email }: { page: "privacy" | "terms" 
       <>
         <p>{t("{owner} uses this service to answer Instagram comments, messages and story replies that contain certain keywords.", { owner })}</p>
         <h2>{t("What it keeps")}</h2>
-        <p>{t("When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. The record of each reply is deleted after 30 days. Your user ID, username, the dates you first and last wrote a keyword or tapped a button, and any tags the owner adds are kept as a contact until 12 months pass without you doing either.")}</p>
+        <p>{t("When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. Some replies depend on whether you follow the account, which is then asked to Instagram. The record of each reply is deleted after 30 days. Your user ID, username, the dates you first and last wrote a keyword or tapped a button, and any tags the owner adds are kept as a contact until 12 months pass without you doing either.")}</p>
         <p>{t("It may also store when you first opened a link it sent you.")}</p>
         <h2>{t("Who can see it")}</h2>
         <p>{t("Only {owner}. The data stays in their Cloudflare account. It is not sold, shared or used for advertising. Replies are sent through Meta's official API.", { owner })}</p>
