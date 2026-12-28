@@ -27,8 +27,8 @@ test("counts by result, rule and place; only sent replies are charted", async ()
   const stats = await loadStats(t.env, "UTC", NOW);
   expect(stats.days.reduce((sum, day) => sum + day.sent, 0)).toBe(3);
   expect(stats.statuses).toEqual({ sent: 3, failed: 1 });
-  expect(stats.rules).toEqual([{ label: "guide, info", sent: 2 }, { label: "Deleted rules", sent: 1 }]);
-  expect(stats.places).toEqual([{ label: "Comments", sent: 2 }, { label: "Story replies", sent: 1 }]);
+  expect(stats.rules).toEqual([{ keywords: ["guide", "info"], sent: 2 }, { keywords: null, sent: 1 }]);
+  expect(stats.places).toEqual([{ place: "comment", sent: 2 }, { place: "story", sent: 1 }]);
 });
 test("many rules fold into one last bar", async () => {
   for (let id = 1; id <= 9; id++) {
@@ -37,7 +37,7 @@ test("many rules fold into one last bar", async () => {
   }
   const { rules } = await loadStats(t.env, "UTC", NOW);
   expect(rules).toHaveLength(7);
-  expect(rules.at(-1)).toEqual({ label: "3 more", sent: 3 });
+  expect(rules.at(-1)).toEqual({ keywords: null, more: 3, sent: 3 });
 });
 test("the page shows the charts with a table, and none when there is nothing", async () => {
   expect(await (await t.admin("/activity")).text()).not.toContain("<svg");

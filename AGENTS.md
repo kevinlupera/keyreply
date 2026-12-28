@@ -41,12 +41,15 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 | `src/process.ts` | Event to queued send, delivery, pauses, cleanup |
 | `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
 | `src/rules.ts` | Validation, matching and storage of rules |
+| `src/i18n.ts` | Spanish for every text in the panel; the English text is the key |
 | `src/views.tsx`, `public/` | Panel and public pages. Works without JavaScript |
 | `test/fixtures/webhooks.json` | Real webhooks from Instagram, with personal data removed |
 
 ## Design
 
 Phone first: base styles are for 360 px, `min-width` adds the rest. Touch targets are at least 44 px. Yellow is only for what the account says.
+
+Every text people see goes through `t("...")` and has its Spanish in `src/i18n.ts`, or it does not compile. Save reasons in the database in English; they are translated when shown. The JSON API stays in English.
 
 ## Rules that must not break
 

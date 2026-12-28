@@ -42,4 +42,4 @@ En ambos casos, la parte de Meta es la más lenta. Meta exige que toda herramien
 
 Use el panel, o pídaselo a su IA desde la carpeta de KeyReply: "cuando comenten GUIA, envía este enlace".
 
-El panel está en inglés. Las funciones, los límites y los detalles técnicos están en el [README en inglés](README.md).
+El panel está en español e inglés: sigue el idioma del navegador y se puede cambiar en Configuración. Las funciones, los límites y los detalles técnicos están en el [README en inglés](README.md).

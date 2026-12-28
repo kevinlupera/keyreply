@@ -1,3 +1,4 @@
+import type { Message, Text } from "./i18n";
 import type { Incoming, Rule } from "./rules";
 import { type Connection, type Env, saveConnection, setSetting, verifyToken } from "./store";
 
@@ -89,6 +90,7 @@ export function sendPublicReply(connection: Connection, commentId: string, messa
   return graph(connection.token, `/${commentId}/replies`, { method: "POST", body: { message } });
 }
 
+const reason = (text: Text): string => text;
 export type Outcome = { status: "sent" | "waiting" | "unknown" | "failed"; reason: string | null; reconnect?: boolean };
 
 // App, user, Page and account limits, plus the private-replies cap.
@@ -100,13 +102,13 @@ export function readOutcome({ status, body }: Result): Outcome {
   if (status === 200 && body.message_id) return { status: "sent", reason: null };
   const { code, error_subcode: subcode, message } = body.error ?? {};
   if (LIMIT_CODES.includes(code) || subcode === NEW_CONVERSATION_BLOCK) {
-    return { status: "waiting", reason: "Instagram asked to slow down. KeyReply will try again." };
+    return { status: "waiting", reason: reason("Instagram asked to slow down. KeyReply will try again.") };
   }
   // Codes 1 and 2 can arrive after the message was delivered, so sending again could repeat it.
   if (!body.error || status >= 500 || code === 1 || code === 2) {
-    return { status: "unknown", reason: "Instagram did not confirm this one. It may have arrived, so it was not sent again." };
+    return { status: "unknown", reason: reason("Instagram did not confirm this one. It may have arrived, so it was not sent again.") };
   }
-  if (code === 190) return { status: "failed", reason: "Instagram rejected the access token.", reconnect: true };
+  if (code === 190) return { status: "failed", reason: reason("Instagram rejected the access token."), reconnect: true };
   return { status: "failed", reason: `Instagram said: ${String(message ?? "unknown error").slice(0, 200)} (code ${code})` };
 }
 
@@ -122,36 +124,36 @@ export async function recentMedia(connection: Connection): Promise<{ id: string;
 }
 
 // Two pasted values in, a working connection out. Returns the problem in words the person can act on.
-export async function connect(env: Env, origin: string, input: { appSecret: string; token: string; contactEmail: string }): Promise<string | null> {
+export async function connect(env: Env, origin: string, input: { appSecret: string; token: string; contactEmail: string }): Promise<Message | null> {
   const { appSecret, token, contactEmail } = input;
-  if (!/^[0-9a-f]{32}$/i.test(appSecret)) return "The app secret should be 32 letters and numbers. Copy it again from App settings, Basic.";
-  if (!/^EA/.test(token)) return "That does not look like the right token. It should start with EA. Generate it under API setup with Unified login.";
-  if (!/^\S+@\S+\.\S+$/.test(contactEmail)) return "Add a contact email. It is shown on your privacy page.";
+  if (!/^[0-9a-f]{32}$/i.test(appSecret)) return { text: "The app secret should be 32 letters and numbers. Copy it again from App settings, Basic." };
+  if (!/^EA/.test(token)) return { text: "That does not look like the right token. It should start with EA. Generate it under API setup with Unified login." };
+  if (!/^\S+@\S+\.\S+$/.test(contactEmail)) return { text: "Add a contact email. It is shown on your privacy page." };
 
   const app = await graph(token, "/app", { query: { fields: "id" } });
-  if (app.status === 0) return "Instagram did not answer. Try again in a minute.";
-  if (!app.body.id) return "Instagram rejected the token. Generate a new one and paste it again.";
+  if (app.status === 0) return { text: "Instagram did not answer. Try again in a minute." };
+  if (!app.body.id) return { text: "Instagram rejected the token. Generate a new one and paste it again." };
   const appToken = `${app.body.id}|${appSecret}`;
   const debug = await graph(appToken, "/debug_token", { query: { input_token: token } });
-  if (!debug.body.data?.is_valid) return "The app secret and the token do not belong to the same app. Copy both from the same app.";
+  if (!debug.body.data?.is_valid) return { text: "The app secret and the token do not belong to the same app. Copy both from the same app." };
   const missing = NEEDED_SCOPES.filter((scope) => !debug.body.data.scopes?.includes(scope));
-  if (missing.length) return `The token is missing permissions: ${missing.join(", ")}. Add them to your configuration and generate a new token.`;
+  if (missing.length) return { text: "The token is missing permissions: {list}. Add them to your configuration and generate a new token.", vars: { list: missing.join(", ") } };
 
   const accounts = (await graph(token, "/me/assigned_instagram_accounts", { query: { fields: "id,username" } })).body.data ?? [];
-  if (!accounts.length) return "The token does not include an Instagram account. Add business_management to your configuration, then generate a new token.";
+  if (!accounts.length) return { text: "The token does not include an Instagram account. Add business_management to your configuration, then generate a new token." };
   // One account per install.
-  if (accounts.length > 1) return `The token includes ${accounts.length} accounts (${accounts.map((account: Json) => `@${account.username}`).join(", ")}). Generate one that includes only the account you want here.`;
+  if (accounts.length > 1) return { text: "The token includes {count} accounts ({list}). Generate one that includes only the account you want here.", vars: { count: accounts.length, list: accounts.map((account: Json) => `@${account.username}`).join(", ") } };
 
   // Instagram calls GET /webhook while this request runs, so the verify token must exist first.
   const webhook = await graph(appToken, `/${app.body.id}/subscriptions`, {
     method: "POST",
     body: { object: "instagram", callback_url: `${origin}/webhook`, verify_token: await verifyToken(env), fields: FIELDS.join(",") },
   });
-  if (!webhook.body.success) return `Instagram could not reach this address: ${webhook.body.error?.message ?? "no answer"}. If you just deployed, wait a minute and try again.`;
+  if (!webhook.body.success) return { text: "Instagram could not reach this address: {message}. If you just deployed, wait a minute and try again.", vars: { message: webhook.body.error?.message ?? "?" } };
 
   await saveConnection(env, { appId: app.body.id, accountId: accounts[0].id, username: accounts[0].username, contactEmail, appSecret, token });
   const subscribed = await graph(token, `/${accounts[0].id}/subscribed_apps`, { method: "POST", body: { subscribed_fields: FIELDS } });
-  if (!subscribed.body.success) return `Connected, but Instagram did not turn on notifications: ${subscribed.body.error?.message ?? "no answer"}. Try connecting again.`;
+  if (!subscribed.body.success) return { text: "Connected, but Instagram did not turn on notifications: {message}. Try connecting again.", vars: { message: subscribed.body.error?.message ?? "?" } };
   await setSetting(env, "connection_error", null);
   return null;
 }

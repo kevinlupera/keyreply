@@ -2,15 +2,18 @@ import { type Context, Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
+import type { Child } from "hono/jsx";
+import { languageDetector } from "hono/language";
 import { secureHeaders } from "hono/secure-headers";
 import { authPost, createAuth, hasOwner } from "./auth";
 import { safeEqual, validSignature } from "./crypto";
+import { LANGUAGES, type Language, type Message, type Text } from "./i18n";
 import { connect, disconnect, recentMedia } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
 import { loadStats } from "./stats";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
-import { ActivityPage, ClaimPage, LegalPage, LoginPage, NotReadyPage, RuleForm, RulesPage, SetupPage } from "./views";
+import { ActivityPage, ClaimPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -22,6 +25,13 @@ app.use(secureHeaders({
   },
   referrerPolicy: "same-origin",
 }));
+
+// Follows the browser until the person picks a language with ?lang=, which a cookie then remembers.
+// Lax, not the default Strict: arriving from a link on another site would otherwise lose the choice.
+const detectLanguage = languageDetector({ supportedLanguages: Object.keys(LANGUAGES), fallbackLanguage: "en", cookieOptions: { path: "/", sameSite: "Lax", secure: true, httpOnly: true, maxAge: 31536000 } });
+app.use((c, next) => (c.req.path === "/webhook" || c.req.path.startsWith("/api/") ? next() : detectLanguage(c, next)));
+const page = (c: Context<App>, content: Child, status: 200 | 400 | 401 | 422 | 429 | 503 = 200) =>
+  c.html(<PageLanguage.Provider value={(c.get("language") as Language) ?? "en"}>{content}</PageLanguage.Provider>, status);
 
 app.onError((error, c) => {
   if ("getResponse" in error) return (error as any).getResponse();
@@ -51,17 +61,17 @@ app.post("/webhook", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
   return c.text("ok");
 });
 
-for (const page of ["privacy", "terms", "data-deletion"] as const) {
-  app.get(`/${page}`, async (c) => {
+for (const name of ["privacy", "terms", "data-deletion"] as const) {
+  app.get(`/${name}`, async (c) => {
     const saved = JSON.parse((await getSetting(c.env, "connection")) ?? "null");
-    return c.html(<LegalPage page={page} account={saved?.username} email={saved?.contactEmail} />);
+    return page(c, <LegalPage page={name} account={saved?.username} email={saved?.contactEmail} />);
   });
 }
 
 // Everything below is the owner's panel.
 app.use(async (c, next) => {
   const ready = (c.env.ADMIN_PASSWORD ?? "").length >= 12 && (c.env.ENCRYPTION_KEY ?? "").length >= 32;
-  return ready ? next() : c.html(<NotReadyPage />, 503);
+  return ready ? next() : page(c, <NotReadyPage />, 503);
 });
 app.use(csrf());
 // csrf() looks at form posts only. Browsers already block JSON from other sites; this does not depend on that.
@@ -87,11 +97,11 @@ function withCookies(c: Context, location: string, from: Response) {
   for (const cookie of from.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
   return c.redirect(location, 303);
 }
-const TOO_MANY = "Too many attempts. Wait a minute and try again.";
+const TOO_MANY: Text = "Too many attempts. Wait a minute and try again.";
 
 app.get("/login", async (c) => {
   if (!(await hasOwner(c.env))) return c.redirect("/welcome");
-  return c.html(<LoginPage next={safePath(c, c.req.query("next"))} />);
+  return page(c, <LoginPage next={safePath(c, c.req.query("next"))} />);
 });
 app.post("/login", async (c) => {
   const form = await c.req.parseBody();
@@ -100,11 +110,11 @@ app.post("/login", async (c) => {
   const result = await authPost(c.env, c.req.raw, "/sign-in/email", { email, password: String(form.password ?? "") });
   if (result.ok) return withCookies(c, next, result);
   const limited = result.status === 429;
-  return c.html(<LoginPage next={next} email={email} error={limited ? TOO_MANY : "The email or the password is not right."} />, limited ? 429 : 401);
+  return page(c, <LoginPage next={next} email={email} error={limited ? TOO_MANY : "The email or the password is not right."} />, limited ? 429 : 401);
 });
 
 // Creates the owner's account on a new install, and recovers it later.
-app.get("/welcome", async (c) => c.html(<ClaimPage exists={await hasOwner(c.env)} />));
+app.get("/welcome", async (c) => page(c, <ClaimPage exists={await hasOwner(c.env)} />));
 app.post("/welcome", async (c) => {
   const form = await c.req.parseBody();
   const text = (name: string) => String(form[name] ?? "");
@@ -114,8 +124,9 @@ app.post("/welcome", async (c) => {
     const session = await authPost(c.env, c.req.raw, "/sign-in/email", { email, password: text("password") });
     return withCookies(c, "/", session);
   }
-  const error = { 400: "Use a valid email and a password of at least 12 characters.", 401: "That is not the admin password from Cloudflare.", 429: TOO_MANY }[claim.status] ?? "That did not work. Try again in a minute.";
-  return c.html(<ClaimPage exists={await hasOwner(c.env)} email={email} error={error} />, claim.status as 400);
+  const errors: Record<number, Text> = { 400: "Use a valid email and a password of at least 12 characters.", 401: "That is not the admin password from Cloudflare.", 429: TOO_MANY };
+  const error = errors[claim.status] ?? "That did not work. Try again in a minute.";
+  return page(c, <ClaimPage exists={await hasOwner(c.env)} email={email} error={error} />, claim.status as 400);
 });
 
 app.post("/logout", async (c) => withCookies(c, "/login", await authPost(c.env, c.req.raw, "/sign-out", {})));
@@ -146,13 +157,13 @@ app.get("/", async (c) => {
   if (!connection) return c.redirect("/setup");
   const { results } = await c.env.DB.prepare("SELECT rule_id, COUNT(*) AS total FROM sends WHERE status = 'sent' GROUP BY rule_id").all<{ rule_id: number; total: number }>();
   const sent = new Map(results.map((row) => [row.rule_id, row.total]));
-  return c.html(<RulesPage account={connection.username} problem={await problem(c.env)} rules={await listRules(c.env)} sent={sent} />);
+  return page(c, <RulesPage account={connection.username} problem={await problem(c.env)} rules={await listRules(c.env)} sent={sent} />);
 });
 
 async function showForm(c: Context<App>, rule: Partial<RuleInput>, id?: number, errors?: RuleErrors | null) {
   const connection = await loadConnection(c.env);
   if (!connection) return c.redirect("/setup");
-  return c.html(
+  return page(c,
     <RuleForm account={connection.username} problem={await problem(c.env)} media={await recentMedia(connection)} rule={rule} id={id} errors={errors ?? {}} />,
     errors ? 422 : 200,
   );
@@ -194,14 +205,14 @@ app.get("/activity", async (c) => {
   if (!connection) return c.redirect("/setup");
   // Cloudflare knows the visitor's time zone, so days start at their midnight.
   const timeZone = String(c.req.raw.cf?.timezone ?? "UTC");
-  return c.html(
+  return page(c,
     <ActivityPage account={connection.username} problem={await problem(c.env)} sends={await recentSends(c.env)} stats={await loadStats(c.env, timeZone)} />,
   );
 });
 
-async function showSetup(c: Context<App>, error?: string, contactEmail?: string) {
+async function showSetup(c: Context<App>, error?: Message, contactEmail?: string) {
   const connection = await loadConnection(c.env);
-  return c.html(
+  return page(c,
     <SetupPage
       origin={new URL(c.req.url).origin} account={connection?.username} problem={await problem(c.env)} error={error}
       contactEmail={contactEmail ?? connection?.contactEmail} verifyToken={await verifyToken(c.env)} lastEventAt={Number(await getSetting(c.env, "last_event_at"))}
@@ -218,7 +229,7 @@ app.post("/setup/connect", async (c) => {
   return error ? showSetup(c, error, contactEmail) : c.redirect("/setup", 303);
 });
 app.post("/setup/erase", async (c) => {
-  if ((await c.req.parseBody()).confirm !== "yes") return showSetup(c, "Tick the box to confirm before erasing.");
+  if ((await c.req.parseBody()).confirm !== "yes") return showSetup(c, { text: "Tick the box to confirm before erasing." });
   const connection = await loadConnection(c.env);
   if (connection) await disconnect(connection);
   await c.env.DB.batch(["sends", "rules", "settings"].map((table) => c.env.DB.prepare(`DELETE FROM ${table}`)));
