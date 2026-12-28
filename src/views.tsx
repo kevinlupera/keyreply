@@ -1,5 +1,6 @@
 import { raw } from "hono/html";
 import { type Child, createContext, useContext } from "hono/jsx";
+import type { Contact, Filter } from "./contacts";
 import { LANGUAGES, type Language, type Message, type Text, type Vars, template, translate, translateSaved } from "./i18n";
 import type { Stats } from "./stats";
 import type { Flow } from "./flow";
@@ -53,7 +54,7 @@ function Panel({ title, current, account, problem, children }: Shell & { title: 
     <Document title={title}>
       <header class="top">
         <a class="logo" href="/"><img src="/icon.svg" alt="" width="28" height="28" />KeyReply</a>
-        <nav aria-label={t("Main")}>{link("/", "Rules")}{link("/activity", "Activity")}{link("/setup", "Setup")}</nav>
+        <nav aria-label={t("Main")}>{link("/", "Rules")}{link("/activity", "Activity")}{link("/contacts", "Contacts")}{link("/setup", "Setup")}</nav>
         <p class="account">{account ? `@${account}` : t("Not connected")}</p>
       </header>
       <main>
@@ -329,7 +330,122 @@ export function ActivityPage({ sends, stats, ...shell }: Shell & { sends: Record
           <p>{t("Write one of your keywords from another Instagram account. It shows up here within seconds.")}</p>
         </section>
       )}
-      <p class="hint">{t("The last 100 replies. KeyReply keeps 30 days and never stores what people wrote.")}</p>
+      <p class="hint">{t("The last 100 replies. KeyReply keeps 30 days of activity and never stores what people wrote.")}</p>
+    </Panel>
+  );
+}
+
+const Day = ({ at }: { at: number }) => <time data-day datetime={new Date(at).toISOString()}>{new Date(at).toISOString().slice(0, 10)}</time>;
+const who = (contact: Contact) => (contact.username ? `@${contact.username}` : t("Someone"));
+const Tags = ({ tags }: { tags: string[] }) => (tags.length ? <ul class="tags">{tags.map((tag) => <li class="tag">{tag}</li>)}</ul> : null);
+
+type ContactsProps = Shell & { contacts: Contact[]; total: number; filter: Filter; tags: { tag: string; total: number }[]; page: number; pages: number };
+export function ContactsPage({ contacts, total, filter, tags, page, pages, ...shell }: ContactsProps) {
+  const filtered = Boolean(filter.tag || filter.search);
+  const query = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams(Object.entries({ tag: filter.tag, q: filter.search, ...extra }).filter(([, value]) => value)).toString();
+    return params ? `?${params}` : "";
+  };
+  return (
+    <Panel title={t("Contacts")} current="/contacts" {...shell}>
+      <div class="heading">
+        <h1>{t("Contacts")}</h1>
+        {total > 0 && <a class="button quiet" href={`/contacts.csv${query()}`} download>{t("Export CSV")}</a>}
+      </div>
+      {(total > 0 || filtered) && (
+        <form method="get" action="/contacts" class="sheet filter">
+          <div class="field">
+            <label for="q">{t("Username")}</label>
+            <input id="q" name="q" type="search" value={filter.search} autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="tag">{t("Tag")}</label>
+            <select id="tag" name="tag">
+              <option value="">{t("All tags")}</option>
+              {tags.map(({ tag, total }) => <option value={tag} selected={tag === filter.tag}>{`${tag} (${num(total)})`}</option>)}
+            </select>
+          </div>
+          <div class="actions">
+            <button class="button">{t("Filter")}</button>
+            {filtered && <a class="button quiet" href="/contacts">{t("Clear")}</a>}
+          </div>
+        </form>
+      )}
+      {contacts.length ? (
+        <>
+          <p>{t(total === 1 ? "{count} contact" : "{count} contacts", { count: num(total) })}</p>
+          <ul class="contacts">
+            {contacts.map((contact) => (
+              <li>
+                <a href={`/contacts/${encodeURIComponent(contact.personId)}`}>
+                  <b>{who(contact)}</b>
+                  <span class="hint">{contact.username ? "" : `ID ${contact.personId}`}</span>
+                  <Tags tags={contact.tags} />
+                  <span class="seen">{rich("Last time: {date}", { date: <Day at={contact.lastSeenAt} /> })}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <section class="empty">
+          <h2>{t(filtered || total ? "No contacts match" : "No contacts yet")}</h2>
+          {!filtered && !total && <p>{t("Everyone who writes one of your keywords shows up here.")}</p>}
+        </section>
+      )}
+      {pages > 1 && (
+        <nav class="actions" aria-label={t("Pages")}>
+          {page > 1 && <a class="button quiet" href={`/contacts${query({ page: String(page - 1) })}`}>{t("Previous")}</a>}
+          {page < pages && <a class="button quiet" href={`/contacts${query({ page: String(page + 1) })}`}>{t("Next")}</a>}
+        </nav>
+      )}
+      <p class="hint">{t("A contact is removed after 12 months without writing a keyword or tapping a button. KeyReply never stores what people wrote.")}</p>
+    </Panel>
+  );
+}
+
+export function ContactPage({ contact, tags, error, typed, ...shell }: Shell & { contact: Contact; tags: { tag: string }[]; error?: Text; typed?: string }) {
+  const path = `/contacts/${encodeURIComponent(contact.personId)}`;
+  return (
+    <Panel title={who(contact)} current="/contacts" {...shell}>
+      <p><a href="/contacts">{t("All contacts")}</a></p>
+      <h1>{who(contact)}</h1>
+      <section class="sheet">
+        <dl class="facts">
+          <dt>{t("Instagram ID")}</dt><dd>{contact.personId}</dd>
+          <dt>{t("First time")}</dt><dd><Day at={contact.firstSeenAt} /></dd>
+          <dt>{t("Last time")}</dt><dd><Day at={contact.lastSeenAt} /></dd>
+        </dl>
+      </section>
+      <section class="sheet">
+        <h2>{t("Tags")}</h2>
+        {contact.tags.length ? (
+          <ul class="tags">
+            {contact.tags.map((tag) => (
+              <li>
+                <form method="post" action={`${path}/untag`}>
+                  <input type="hidden" name="tag" value={tag} />
+                  <button class="tag remove" aria-label={t("Remove tag {tag}", { tag })}>{tag} <span aria-hidden="true">✕</span></button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : <p class="hint">{t("No tags yet.")}</p>}
+        <form method="post" action={`${path}/tags`} class="connect">
+          <Field name="tags" label={t("Add tags")} hint={t("Separate several with commas.")} error={error}>
+            <input id="tags" name="tags" value={typed} list="known-tags" required autocomplete="off" {...described("tags", error)} />
+          </Field>
+          <datalist id="known-tags">{tags.filter(({ tag }) => !contact.tags.includes(tag)).map(({ tag }) => <option value={tag} />)}</datalist>
+          <button class="button">{t("Add")}</button>
+        </form>
+      </section>
+      <section class="sheet">
+        <details>
+          <summary>{t("Delete this contact")}</summary>
+          <p>{t("Deletes them and their tags, and removes their name from the activity. Messages still waiting for them are not sent. If they write a keyword again, they come back as a new contact. This cannot be undone.")}</p>
+          <form method="post" action={`${path}/delete`}><button class="button danger">{t("Delete contact")}</button></form>
+        </details>
+      </section>
     </Panel>
   );
 }
@@ -423,7 +539,7 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
         <section class="sheet">
           <details>
             <summary><h2>{t("Disconnect and erase")}</h2></summary>
-            <p>{t("Deletes the connection, all rules and all activity from your database. This cannot be undone.")}</p>
+            <p>{t("Deletes the connection, all rules, contacts and activity from your database. This cannot be undone.")}</p>
             <form method="post" action="/setup/erase">
               <label class="check"><input type="checkbox" name="confirm" value="yes" required />{t("Erase everything")}</label>
               <button class="button danger">{t("Disconnect and erase")}</button>
@@ -545,7 +661,7 @@ export function LegalPage({ page, account, email }: { page: "privacy" | "terms" 
       <>
         <p>{t("{owner} uses this service to answer Instagram comments, messages and story replies that contain certain keywords.", { owner })}</p>
         <h2>{t("What it keeps")}</h2>
-        <p>{t("When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. Records are deleted after 30 days.")}</p>
+        <p>{t("When a keyword matches, it stores your Instagram user ID, your username if Instagram provides it, the comment ID, the time and whether the reply was sent. It does not store what you wrote. The record of each reply is deleted after 30 days. Your user ID, username, the dates you first and last wrote a keyword or tapped a button, and any tags the owner adds are kept as a contact until 12 months pass without you doing either.")}</p>
         <h2>{t("Who can see it")}</h2>
         <p>{t("Only {owner}. The data stays in their Cloudflare account. It is not sold, shared or used for advertising. Replies are sent through Meta's official API.", { owner })}</p>
         <h2>{t("Your data")}</h2>
@@ -560,7 +676,7 @@ export function LegalPage({ page, account, email }: { page: "privacy" | "terms" 
     )],
     "data-deletion": ["Data deletion", (
       <>
-        <p>{rich("Records are deleted on their own after 30 days. To have yours deleted sooner, write to {contact} and include your Instagram username.", { contact })}</p>
+        <p>{rich("The record of each reply is deleted on its own after 30 days, and your contact after 12 months without writing a keyword or tapping a button. To have yours deleted sooner, write to {contact} and include your Instagram username.", { contact })}</p>
       </>
     )],
   }[page] as [Text, Child];

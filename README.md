@@ -50,6 +50,7 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 - Listens on every post or just one.
 - Waits and tries again when Instagram asks to slow down.
 - Shows replies by day, rule and place, and why something failed.
+- Keeps a list of the people who wrote a keyword, lets you tag them and exports it as CSV.
 - Works in English and Spanish. It follows the browser, and you can change it in Setup.
 
 It does not have an inbox, AI answers or several accounts per install.
@@ -63,7 +64,15 @@ It does not have an inbox, AI answers or several accounts per install.
 
 ## Privacy
 
-Your database keeps your rules and 30 days of activity: who got a reply, when and the result. It never stores what people write. Your app secret and token are encrypted.
+Your database keeps:
+
+- Your rules.
+- 30 days of activity: who got a reply, when and the result.
+- Contacts: the Instagram ID and username of each person who wrote a keyword, the first and last time, and the tags you add. A contact is removed 12 months after the last time they wrote a keyword or tapped a button, or when you delete it. Deleting a contact also removes their name from the activity.
+
+It never stores what people write. Your app secret and token are encrypted.
+
+A CSV you download is a copy on your computer: KeyReply cannot delete it. If someone asks you to delete their data, remove them from your copies too.
 
 ## Develop
 
