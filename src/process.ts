@@ -1,5 +1,6 @@
 import { continuesAlone, nextMessage } from "./flow";
 import type { Text } from "./i18n";
+import { countedLink, linkOrigin } from "./links";
 import { type Content, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
@@ -177,6 +178,18 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   }
   if (send.status === "scheduled" && send.due_at > Date.now() + 2000) return send.due_at;
 
+  // Before it is taken: if the database fails here, the job runs again.
+  const content = rule && contentOf(rule, send);
+  const links = content?.buttons.filter((button) => button.url && URL.canParse(button.url)) ?? [];
+  const origin = links.length ? await linkOrigin(env) : null;
+  if (origin) {
+    await env.DB.prepare("UPDATE sends SET clicked_at = 0 WHERE id = ? AND clicked_at IS NULL").bind(sendId).run();
+    for (const button of links) button.url = await countedLink(env, origin, sendId, new URL(button.url!).href);
+  } else if (send.clicked_at === 0) {
+    // It waited, and counting stopped meanwhile.
+    await env.DB.prepare("UPDATE sends SET clicked_at = NULL WHERE id = ? AND clicked_at = 0 AND status != 'sent'").bind(sendId).run();
+  }
+
   // Taken before sending. If the Worker dies midway the row stays "sending" and is never sent twice.
   const taken = await env.DB.prepare(
     "UPDATE sends SET status = 'sending', updated_at = ? WHERE id = ? AND status IN ('queued', 'waiting', 'scheduled') RETURNING id",
@@ -184,7 +197,6 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   if (!taken) return "done";
 
   if (!rule?.enabled) return fail("The rule was turned off or deleted before this was sent.");
-  const content = contentOf(rule, send);
   if (!content) return fail("The flow changed before this step.");
   if (send.window_at && Date.now() - send.window_at > DAY) return fail("More than 24 hours passed since their last reply, and Instagram no longer allows this.");
   if (Date.now() - (send.due_at ?? send.created_at) > (send.comment_id ? 3 * DAY : DAY)) return fail("It waited too long, and Instagram no longer allows this reply.");

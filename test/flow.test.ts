@@ -324,7 +324,7 @@ describe("the panel", () => {
     expect(html).not.toContain("<script>alert");
     const data = await island(response);
     expect(data.counts).toMatchObject({ ask: 1, "ask:v60": 1, v60: 1 });
-    expect(data.numbers).toEqual({ sent: 2, people: 1, tapped: 1, failed: 0 });
+    expect(data.numbers).toEqual({ sent: 2, people: 1, tapped: 1, linked: 0, clicked: 0, failed: 0 });
     expect(data.flow.nodes.press.text).toContain("</script>");
     expect(await (await t.admin("/")).text()).toContain("flow with 4 messages");
     expect(await (await t.admin("/activity")).text()).toContain("tapped a button");

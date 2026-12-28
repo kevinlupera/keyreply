@@ -33,12 +33,14 @@ function cardHtml(id, problem) {
       : [t("Send a message"), `<span class="say">${esc(node.text || t("Write the message."))}${node.buttons.filter((button) => button.url !== undefined).map((button) => `<span class="say-link">${esc(button.label || t("Button"))}</span>`).join("")}</span>`];
   const total = id === "start" ? data.numbers.people : data.counts[id];
   const sent = total ? `<span class="count">${esc(t(id === "start" ? "People: {count}" : "{count} sent", total))}</span>` : "";
+  const linked = data.counts[`${id}#linked`], clicked = data.counts[`${id}#clicked`] ?? 0;
+  const opened = linked ? `<span class="count">${esc(t("Opened the link: {count}", clicked) + share(clicked, linked))}</span>` : "";
   const flag = problem ? `<span class="flag${problem.error ? "" : " soft"}">${esc(t(problem.text))}</span>` : "";
   const ports = exits(node).map((exit) => {
     const linked = next(id, exit), label = exitName(id, exit), taps = data.counts[`${id}:${exit}`];
     return `<div class="port"><span>${esc(label)}${taps && exit !== "next" ? `<small>${esc(t("{count} tapped", taps) + share(taps, data.counts[id]))}</small>` : ""}</span><button type="button" data-exit="${exit}"${linked ? ' class="on"' : ""} aria-label="${esc(`${t(linked ? "Connected" : "Add step")}: ${label}`)}"><i>${linked ? "" : "+"}</i></button></div>`;
   });
-  return `<div class="card-top">${esc(name)}</div><button type="button" class="card-body">${body}${sent}${flag}</button><div class="ports">${ports.join("")}</div>`;
+  return `<div class="card-top">${esc(name)}</div><button type="button" class="card-body">${body}${sent}${opened}${flag}</button><div class="ports">${ports.join("")}</div>`;
 }
 function render() {
   phone = innerWidth < 704;
@@ -250,9 +252,9 @@ function closePanel() {
 const option = (value, label, current) => `<option value="${esc(value)}"${String(value) === String(current ?? "") ? " selected" : ""}>${esc(label)}</option>`;
 const field = (label, control) => `<label class="field"><b>${esc(t(label))}</b>${control}</label>`;
 function numbersHtml() {
-  const { sent, people, tapped, failed } = data.numbers;
+  const { sent, people, tapped, linked, clicked, failed } = data.numbers;
   if (!sent && !failed) return "";
-  const rows = [["Messages sent", sent], ["People", people], tapped && ["Tapped a button", tapped + share(tapped, people)], failed && ["Not delivered", failed]].filter(Boolean);
+  const rows = [["Messages sent", sent], ["People", people], tapped && ["Tapped a button", tapped + share(tapped, people)], linked && ["Opened a link", clicked + share(clicked, linked)], failed && ["Not delivered", failed]].filter(Boolean);
   return `<section><h3>${esc(t("Last 30 days"))}</h3><dl class="numbers">${rows.map(([label, value]) => `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></section>`;
 }
 function openPanel(id) {

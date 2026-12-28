@@ -9,15 +9,19 @@ import { authPost, createAuth, hasOwner } from "./auth";
 import { safeEqual, validSignature } from "./crypto";
 import { LANGUAGES, type Language, type Message, type Text } from "./i18n";
 import type { Flow } from "./flow";
+import { linkOrigin, openLink } from "./links";
 import { connect, disconnect, recentMedia, subscribe } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
 import { loadStats, ruleNumbers } from "./stats";
-import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
+import { type Env, type SendJob, getSetting, loadConnection, setSetting, verifyToken } from "./store";
 import { ActivityPage, ClaimPage, FlowPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
+
+// Public, and before the headers and cookies of the panel: the shop on the other side should see a normal visit.
+app.get("/l/:id/:signature", openLink);
 
 app.use(secureHeaders({
   contentSecurityPolicy: {
@@ -178,9 +182,12 @@ async function showFlow(c: Context<App>, rule: Partial<RuleInput> & { flow: Flow
   const connection = await loadConnection(c.env);
   if (!connection) return c.redirect("/setup");
   const { id, error, arrange = false } = options;
-  // How many messages each step sent, and how many people took each button.
+  // How many messages each step sent, how many people took each button, and how many opened its link.
   const { results } = await c.env.DB.prepare(
-    "SELECT node AS key, COUNT(*) AS total FROM sends WHERE rule_id = ?1 AND status = 'sent' AND node IS NOT NULL GROUP BY 1 UNION ALL SELECT via, COUNT(*) FROM sends WHERE rule_id = ?1 AND kind = 'tap' GROUP BY 1",
+    `SELECT node AS key, COUNT(*) AS total FROM sends WHERE rule_id = ?1 AND status = 'sent' AND node IS NOT NULL GROUP BY 1
+     UNION ALL SELECT via, COUNT(*) FROM sends WHERE rule_id = ?1 AND kind = 'tap' GROUP BY 1
+     UNION ALL SELECT node || '#linked', COUNT(*) FROM sends WHERE rule_id = ?1 AND status = 'sent' AND clicked_at IS NOT NULL GROUP BY 1
+     UNION ALL SELECT node || '#clicked', COUNT(*) FROM sends WHERE rule_id = ?1 AND status = 'sent' AND clicked_at > 0 GROUP BY 1`,
   ).bind(id ?? 0).all<{ key: string; total: number }>();
   const counts = Object.fromEntries(results.map((row) => [row.key, row.total]));
   return page(c, <FlowPage rule={rule} id={id} media={await recentMedia(connection)} counts={counts} numbers={await ruleNumbers(c.env, id ?? 0)} arrange={arrange} unsaved={Boolean(error)} error={error} />, error ? 422 : 200);
@@ -251,7 +258,7 @@ async function showSetup(c: Context<App>, error?: Message, contactEmail?: string
   return page(c,
     <SetupPage
       origin={new URL(c.req.url).origin} account={connection?.username} problem={await problem(c.env)} error={error}
-      contactEmail={contactEmail ?? connection?.contactEmail} verifyToken={await verifyToken(c.env)} lastEventAt={Number(await getSetting(c.env, "last_event_at"))}
+      contactEmail={contactEmail ?? connection?.contactEmail} verifyToken={await verifyToken(c.env)} lastEventAt={Number(await getSetting(c.env, "last_event_at"))} countsLinks={Boolean(await linkOrigin(c.env))}
     />,
     error ? 422 : 200,
   );
@@ -263,6 +270,11 @@ app.post("/setup/connect", async (c) => {
   const contactEmail = field("contactEmail");
   const error = await connect(c.env, new URL(c.req.url).origin, { appSecret: field("appSecret"), token: field("token"), contactEmail });
   return error ? showSetup(c, error, contactEmail) : c.redirect("/setup", 303);
+});
+app.post("/setup/links", async (c) => {
+  const on = (await c.req.parseBody()).on === "yes";
+  await setSetting(c.env, "link_origin", on ? new URL(c.req.url).origin : null);
+  return c.redirect("/setup", 303);
 });
 app.post("/setup/erase", async (c) => {
   if ((await c.req.parseBody()).confirm !== "yes") return showSetup(c, { text: "Tick the box to confirm before erasing." });

@@ -54,8 +54,8 @@ test("one rule's numbers count each person once and leave other rules out", asyn
   add(1, { person_id: "a" }); add(2, { person_id: "a" }); add(3, { person_id: "b" }); add(4, { person_id: "c", status: "failed" });
   add(1, { person_id: "a", kind: "tap", via: "ask:yes" }); add(1, { person_id: "a", kind: "tap", via: "more:yes", status: "scheduled" });
   add(1, { person_id: "z", rule_id: 2 });
-  expect(await ruleNumbers(t.env, 1)).toEqual({ sent: 4, people: 2, tapped: 1, failed: 1 });
-  expect(await ruleNumbers(t.env, 99)).toEqual({ sent: 0, people: 0, tapped: 0, failed: 0 });
+  expect(await ruleNumbers(t.env, 1)).toEqual({ sent: 4, people: 2, tapped: 1, linked: 0, clicked: 0, failed: 1 });
+  expect(await ruleNumbers(t.env, 99)).toEqual({ sent: 0, people: 0, tapped: 0, linked: 0, clicked: 0, failed: 0 });
 });
 test("a rule's page shows its numbers only once there are some", async () => {
   await t.json("/api/rules", "POST", rule());

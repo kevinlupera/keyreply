@@ -28,3 +28,10 @@ export async function validSignature(appSecret: string, body: string, header: st
   const key = await crypto.subtle.importKey("raw", encoder.encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   return crypto.subtle.verify("HMAC", key, Uint8Array.from(hex.match(/../g)!, (byte) => parseInt(byte, 16)), encoder.encode(body));
 }
+
+const linkKey = async (secret: string) => crypto.subtle.importKey("raw", await sha256(`links:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+export async function signLink(secret: string, sendId: number, url: string): Promise<string> {
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", await linkKey(secret), encoder.encode(`${sendId} ${url}`)));
+  return [...signature.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+export const validLink = async (secret: string, sendId: number, url: string, signature: string) => safeEqual(signature, await signLink(secret, sendId, url));

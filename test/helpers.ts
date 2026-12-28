@@ -16,7 +16,7 @@ const realFetch = globalThis.fetch;
 
 export async function setup({ connected = true } = {}) {
   const sqlite = new Database(":memory:");
-  sqlite.exec("PRAGMA foreign_keys = ON;" + ["0001_init", "0002_auth", "0003_flows"].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8")).join("\n"));
+  sqlite.exec("PRAGMA foreign_keys = ON;" + ["0001_init", "0002_auth", "0003_flows", "0005_clicks"].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8")).join("\n"));
   const statement = (sql: string, values: any[] = []): any => ({
     bind: (...next: any[]) => statement(sql, next),
     run: async () => ({ meta: { changes: sqlite.query(sql).run(...values).changes } }),
