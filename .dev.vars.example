@@ -1,4 +1,4 @@
-# Password for the panel (user: admin). At least 12 characters.
+# Creates and recovers your panel account. At least 12 characters.
 ADMIN_PASSWORD=
-# At least 32 random characters. Protects your Instagram token.
+# At least 32 random characters. Protects your Instagram token and sessions.
 ENCRYPTION_KEY=

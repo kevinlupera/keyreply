@@ -22,11 +22,18 @@ nav { display: flex; gap: 0.25rem; }
 nav a { padding: 0.5rem 0.75rem; border-radius: 0.5rem; text-decoration: none; }
 nav a:hover { background: #ffffff80; }
 nav a[aria-current] { background: var(--sheet); font-weight: 600; }
-.account { margin-left: auto; color: var(--soft); }
+.account { display: flex; gap: 1rem; margin-left: auto; color: var(--soft); }
+.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 
 main { display: grid; gap: 1.5rem; max-width: 64rem; margin: auto; padding: 2.5rem 1.25rem 5rem; }
 main > * { min-width: 0; }
 .plain { max-width: 44rem; }
+.gate { max-width: 30rem; gap: 1rem; padding-top: 12vh; }
+.gate .logo { margin-bottom: 1rem; }
+.gate .ours { justify-self: end; }
+.gate h1 { font-size: 1.5rem; }
+.connect { display: grid; gap: 1.25rem; justify-items: start; }
+.connect .field { width: 100%; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .sheet { display: grid; gap: 1.25rem; justify-items: start; background: var(--sheet); border-radius: 1rem; padding: 1.5rem; }
 .sheet > *, .sheet details { width: 100%; }
@@ -88,7 +95,7 @@ input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; m
 summary { cursor: pointer; font-weight: 600; }
 summary h2 { display: inline; }
 details[open] > summary { margin-bottom: 1rem; }
-details form { display: grid; gap: 0.75rem; justify-items: start; margin-top: 1rem; }
+details form:not(.connect) { display: grid; gap: 0.75rem; justify-items: start; margin-top: 1rem; }
 .steps { display: grid; gap: 2rem; margin: 1.75rem 0; padding-left: 1.75rem; }
 .steps > li::marker { font: 700 1.0625rem var(--round); }
 .steps > li > * + * { margin-top: 0.625rem; }

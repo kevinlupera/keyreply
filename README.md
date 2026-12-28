@@ -19,8 +19,8 @@ It runs on your Cloudflare account through Meta's official API. No contact limit
 
 ## Set it up
 
-1. **Click the button above.** Choose a password for your panel and a random encryption key. Save both.
-2. **Open your new address** and sign in as `admin` with that password.
+1. **Click the button above.** Choose an admin password and a random encryption key. Save both.
+2. **Open your new address** and create your account with that admin password. You also need it if you forget your own.
 3. **Follow the Setup page.** It walks you through creating your Meta app, with the addresses ready to copy. You paste two values back and KeyReply does the rest.
 4. **Publish the Meta app**, create a rule and write the keyword from another account.
 

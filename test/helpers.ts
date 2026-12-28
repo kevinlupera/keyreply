@@ -7,6 +7,7 @@ import { saveConnection } from "../src/store";
 export const ACCOUNT = "ID_3"; // the account in the recorded webhooks
 export const SECRET = "0123456789abcdef0123456789abcdef";
 export const TOKEN = "EAAtesttoken";
+export const OWNER_PASSWORD = "a long owner password";
 export const ORIGIN = "https://keyreply.test";
 export const webhooks = JSON.parse(readFileSync(new URL("./fixtures/webhooks.json", import.meta.url), "utf8"));
 
@@ -15,11 +16,14 @@ const realFetch = globalThis.fetch;
 
 export async function setup({ connected = true } = {}) {
   const sqlite = new Database(":memory:");
-  sqlite.exec("PRAGMA foreign_keys = ON;" + readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  sqlite.exec("PRAGMA foreign_keys = ON;" + ["0001_init", "0002_auth"].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8")).join("\n"));
   const statement = (sql: string, values: any[] = []): any => ({
     bind: (...next: any[]) => statement(sql, next),
     run: async () => ({ meta: { changes: sqlite.query(sql).run(...values).changes } }),
-    all: async () => ({ results: sqlite.query(sql).all(...values) }),
+    all: async () => {
+      const results = sqlite.query(sql).all(...values);
+      return { results, meta: { changes: (sqlite.query("SELECT changes() AS n").get() as any).n } };
+    },
     first: async (column?: string) => {
       const row: any = sqlite.query(sql).get(...values);
       return row && column ? row[column] : row;
@@ -28,7 +32,8 @@ export async function setup({ connected = true } = {}) {
   const queue: { sendId: number }[] = [];
   let delays: number[] = [];
   const env: any = {
-    DB: { prepare: (sql: string) => statement(sql), batch: (all: any[]) => Promise.all(all.map((one) => one.run())) },
+    DB: { prepare: (sql: string) => statement(sql), batch: (all: any[]) => Promise.all(all.map((one) => one.all())), exec: async () => {} },
+    API_LIMIT: { limit: async () => ({ success: true }) },
     SEND_QUEUE: {
       send: async (job: any, options?: any) => {
         queue.push(job);
@@ -47,8 +52,16 @@ export async function setup({ connected = true } = {}) {
     answer: ((call) => (call.path.endsWith("/replies") ? { id: "1" } : { message_id: "m" })) as (call: Call) => any,
     request: (path: string, init: RequestInit = {}) =>
       worker.fetch(new Request(ORIGIN + path, { redirect: "manual", ...init }), env, { waitUntil() {}, passThroughOnException() {} } as any),
-    admin: (path: string, init: RequestInit = {}) =>
-      t.request(path, { ...init, headers: { Authorization: "Basic " + btoa(`admin:${env.ADMIN_PASSWORD}`), Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", ...init.headers } }),
+    cookie: "",
+    // Signed in as the owner; the API uses the admin password instead.
+    admin: async (path: string, init: RequestInit = {}) => {
+      if (!path.startsWith("/api/") && !t.cookie) t.cookie = cookieOf(await t.claim());
+      const who = path.startsWith("/api/") ? { Authorization: "Basic " + btoa(`admin:${env.ADMIN_PASSWORD}`) } : { Cookie: t.cookie };
+      return t.request(path, { ...init, headers: { ...(who as any), Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", ...init.headers } });
+    },
+    form: (path: string, fields: Record<string, string>, headers = {}) =>
+      t.request(path, { method: "POST", body: new URLSearchParams(fields), headers: { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", ...headers } }),
+    claim: (fields = {}, headers = {}) => t.form("/welcome", { code: env.ADMIN_PASSWORD, email: "me@brand.com", password: OWNER_PASSWORD, ...fields }, headers),
     json: (path: string, method = "GET", body?: unknown) =>
       t.admin(path, { method, body: body ? JSON.stringify(body) : undefined, headers: { "Content-Type": "application/json" } }),
     deliver: (payload: unknown, secret = SECRET) => {
@@ -74,6 +87,7 @@ export async function setup({ connected = true } = {}) {
   if (connected) await saveConnection(env, { appId: "1", accountId: ACCOUNT, username: "mybrand", contactEmail: "a@b.co", appSecret: SECRET, token: TOKEN });
   return t;
 }
+export const cookieOf = (response: Response) => response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
 export const restoreFetch = () => void (globalThis.fetch = realFetch);
 
 export const comment = (text: string, { person = "p1", id = crypto.randomUUID(), media = "10", field = "comments", extra = {} } = {}) => ({

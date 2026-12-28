@@ -35,7 +35,8 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 
 | File | What it does |
 | --- | --- |
-| `src/index.tsx` | Routes, sign-in, JSON API, queue and cron entry points |
+| `src/index.tsx` | Routes, JSON API, queue and cron entry points |
+| `src/auth.ts` | Better Auth: one owner account, sessions in D1. `ADMIN_PASSWORD` creates and recovers it |
 | `src/process.ts` | Event to queued send, delivery, pauses, cleanup |
 | `src/meta.ts` | Everything that talks to Meta: connect, parse webhooks, send, read errors |
 | `src/rules.ts` | Validation, matching and storage of rules |
@@ -51,4 +52,6 @@ Use Bun. Pin exact versions, never `^` or `~`. The project deploys with Wrangler
 - **The public reply goes out only after a confirmed DM.**
 - **Do not store or log what people write.**
 - Verify `X-Hub-Signature-256` over the raw body before parsing it.
-- Every change to `migrations/` is a new file, and works with the previous code: deploy runs before migrations.
+- Sign-up stays closed. Only `/owner/claim`, which checks `ADMIN_PASSWORD`, creates the account.
+- Every change to `migrations/` is a new file. New code runs for a few seconds before its migration: it may fail then, but must not lose events.
+- After updating Better Auth, compare its schema with `migrations/0002_auth.sql` and add a migration if it changed.

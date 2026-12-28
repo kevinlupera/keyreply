@@ -42,6 +42,12 @@ Instagram did not send the event, or no rule matched.
 | Does not include an Instagram account | Add `business_management` to the configuration, then generate a new token |
 | Could not reach this address | A new `workers.dev` address can take a minute |
 
+## Cannot sign in
+
+- **Forgot the password**: "I forgot my password" on the sign-in page. It asks for `ADMIN_PASSWORD`.
+- **Lost `ADMIN_PASSWORD` too**: set a new one in Cloudflare (this Worker, Settings, Variables and Secrets), then use the same page.
+- **Too many attempts**: wait a minute.
+
 ## Still stuck
 
 `bunx wrangler tail` shows live errors. It never shows what people write. When reporting a problem, share the output of `doctor`, never `.env`.

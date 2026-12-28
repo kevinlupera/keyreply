@@ -26,7 +26,7 @@ Give one step at a time and wait for the person to confirm. Say why each step ex
 
 They click **Deploy to Cloudflare** in README.md and fill in two secrets: `ADMIN_PASSWORD` (12+ characters) and `ENCRYPTION_KEY` (32+ random characters). They save both in a password manager.
 
-Then they open the Worker's address and sign in: user `admin`, password `ADMIN_PASSWORD`. The Setup page shows the rest of the steps with their own addresses to copy.
+Then they open the Worker's address and create their account: `ADMIN_PASSWORD`, an email and a new password. The Setup page shows the rest of the steps with their own addresses to copy.
 
 From a terminal instead: `bun install`, `bun run deploy`, then `bunx wrangler secret put ADMIN_PASSWORD` and `bunx wrangler secret put ENCRYPTION_KEY`.
 

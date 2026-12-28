@@ -3,6 +3,7 @@ import { decrypt, encrypt } from "./crypto";
 export interface Env {
   DB: D1Database;
   SEND_QUEUE: Queue<SendJob>;
+  API_LIMIT: RateLimit;
   ADMIN_PASSWORD: string;
   ENCRYPTION_KEY: string;
 }

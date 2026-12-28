@@ -31,7 +31,10 @@ function Panel({ title, current, account, problem, children }: Shell & { title: 
       <header class="top">
         <a class="logo" href="/"><img src="/icon.svg" alt="" width="28" height="28" />KeyReply</a>
         <nav aria-label="Main">{link("/", "Rules")}{link("/activity", "Activity")}{link("/setup", "Setup")}</nav>
-        <p class="account">{account ? `@${account}` : "Not connected"}</p>
+        <div class="account">
+          <p>{account ? `@${account}` : "Not connected"}</p>
+          <form method="post" action="/logout"><button class="link">Sign out</button></form>
+        </div>
       </header>
       <main>
         {problem && <p class="notice bad" role="alert">{problem} Replies are stopped. <a href="/setup">Connect again</a></p>}
@@ -323,13 +326,54 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
   );
 }
 
+// Yellow means "the account speaks", so the sign-in page is the first thing it says.
+const Gate = ({ title, greeting, error, children }: { title: string; greeting: string; error?: string; children: Child }) => (
+  <Document title={title}>
+    <main class="gate">
+      <p class="logo"><img src="/icon.svg" alt="" width="28" height="28" />KeyReply</p>
+      <div class="bubble ours"><p>{greeting}</p></div>
+      <section class="sheet">
+        <h1>{title}</h1>
+        {error && <p class="notice bad" role="alert">{error}</p>}
+        {children}
+      </section>
+    </main>
+  </Document>
+);
+
+export const LoginPage = ({ next, email, error }: { next: string; email?: string; error?: string }) => (
+  <Gate title="Sign in" greeting="Welcome back." error={error}>
+    <form method="post" action="/login" class="connect">
+      <input type="hidden" name="next" value={next} />
+      <Field name="email" label="Email"><input id="email" name="email" type="email" required autocomplete="username" value={email} autofocus={!email} /></Field>
+      <Field name="password" label="Password"><input id="password" name="password" type="password" required autocomplete="current-password" autofocus={Boolean(email)} /></Field>
+      <button class="button">Sign in</button>
+    </form>
+    <p><a href="/welcome">I forgot my password</a></p>
+  </Gate>
+);
+
+export const ClaimPage = ({ exists, email, error }: { exists: boolean; email?: string; error?: string }) => (
+  <Gate title={exists ? "Reset your password" : "Create your account"} greeting={exists ? "Prove it is you, and choose a new password." : "Hi! Create your account and let's connect Instagram."} error={error}>
+    <form method="post" action="/welcome" class="connect">
+      <Field name="code" label="Admin password from Cloudflare" hint="The ADMIN_PASSWORD you chose when deploying. If you lost it, set a new one in Cloudflare: this Worker, Settings, Variables and Secrets.">
+        <input id="code" name="code" type="password" required autocomplete="off" {...described("code")} />
+      </Field>
+      <Field name="email" label="Your email" hint="To sign in from now on. KeyReply does not send email."><input id="email" name="email" type="email" required autocomplete="username" value={email} {...described("email")} /></Field>
+      <Field name="password" label="New password" hint="At least 12 characters."><input id="password" name="password" type="password" required minlength={12} maxlength={128} autocomplete="new-password" {...described("password")} /></Field>
+      <button class="button">{exists ? "Save and sign in" : "Create account"}</button>
+    </form>
+    {exists && <p class="hint">This signs out every other device. <a href="/login">Back to sign in</a></p>}
+  </Gate>
+);
+
 export const NotReadyPage = () => (
   <Document title="Finish in Cloudflare">
     <main class="plain">
       <h1>Two secrets are missing</h1>
       <p>In the Cloudflare dashboard open this Worker, then Settings, Variables and Secrets. Add both as type Secret:</p>
       <ul>
-        <li><code>ADMIN_PASSWORD</code>: at least 12 characters. You will sign in with it, as user <code>admin</code>.</li>
+        <li><code>ADMIN_PASSWORD</code>: at least 12 characters. You will need it once, to create your account.</li>
         <li><code>ENCRYPTION_KEY</code>: at least 32 random characters. It protects your Instagram token.</li>
       </ul>
       <p>Save, then reload this page.</p>

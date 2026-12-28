@@ -8,8 +8,9 @@ const form = (fields: Record<string, string>) => ({ method: "POST", body: new UR
 
 describe("access", () => {
   test("the panel and the API need the password", async () => {
-    for (const path of ["/", "/setup", "/activity", "/rules/new", "/api/rules", "/api/status"]) expect((await t.request(path)).status).toBe(401);
-    expect((await t.request("/", { headers: { Authorization: "Basic " + btoa("admin:wrong") } })).status).toBe(401);
+    for (const path of ["/", "/setup", "/activity", "/rules/new"]) expect((await t.request(path)).headers.get("location")).toStartWith("/login");
+    for (const path of ["/api/rules", "/api/status"]) expect((await t.request(path)).status).toBe(401);
+    expect((await t.request("/api/rules", { headers: { Authorization: "Basic " + btoa("admin:wrong") } })).status).toBe(401);
     expect((await t.admin("/")).status).toBe(200);
   });
   test("weak or missing secrets close the panel instead of opening it", async () => {

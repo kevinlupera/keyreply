@@ -14,7 +14,9 @@
     "kr": "bun scripts/cli.ts"
   },
   "dependencies": {
-    "hono": "5.0.6"
+    "better-auth": "1.7.32",
+    "hono": "5.0.6",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261223.1",
@@ -24,10 +26,10 @@
   "cloudflare": {
     "bindings": {
       "ADMIN_PASSWORD": {
-        "description": "The password for your panel. Use **at least 12 characters** and save it: the user name is `admin`."
+        "description": "Proves this install is yours. Use **at least 12 characters** and save it: you need it to create your account and to recover it."
       },
       "ENCRYPTION_KEY": {
-        "description": "Protects your Instagram token. Type or generate **at least 32 random characters** and save them. If you change it later, you only have to connect Instagram again."
+        "description": "Protects your Instagram token and your sessions. Type or generate **at least 32 random characters**. If you change it later, sign in and connect Instagram again."
       },
       "DB": {
         "description": "Stores your rules and the last 30 days of activity."

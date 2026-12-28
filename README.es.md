@@ -19,8 +19,8 @@ Funciona en su cuenta de Cloudflare con la API oficial de Meta. Sin límite de c
 
 ## Instalación
 
-1. **Pulse el botón de arriba.** Elija una contraseña para el panel y una clave de cifrado aleatoria. Guarde ambas.
-2. **Abra su nueva dirección** e ingrese como `admin` con esa contraseña.
+1. **Pulse el botón de arriba.** Elija una contraseña de administrador y una clave de cifrado aleatoria. Guarde ambas.
+2. **Abra su nueva dirección** y cree su cuenta con esa contraseña de administrador. También la necesitará si olvida la suya.
 3. **Siga la página Setup.** Explica cómo crear su app de Meta, con las direcciones listas para copiar. Usted pega dos valores y KeyReply hace el resto.
 4. **Publique la app de Meta**, cree una regla y escriba la palabra clave desde otra cuenta.
 

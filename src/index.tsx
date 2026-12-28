@@ -3,12 +3,13 @@ import { basicAuth } from "hono/basic-auth";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
+import { authPost, createAuth, hasOwner } from "./auth";
 import { safeEqual, validSignature } from "./crypto";
 import { connect, disconnect, recentMedia } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
-import { ActivityPage, LegalPage, NotReadyPage, RuleForm, RulesPage, SetupPage } from "./views";
+import { ActivityPage, ClaimPage, LegalPage, LoginPage, NotReadyPage, RuleForm, RulesPage, SetupPage } from "./views";
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -61,11 +62,6 @@ app.use(async (c, next) => {
   const ready = (c.env.ADMIN_PASSWORD ?? "").length >= 12 && (c.env.ENCRYPTION_KEY ?? "").length >= 32;
   return ready ? next() : c.html(<NotReadyPage />, 503);
 });
-// ponytail: no lockout after wrong passwords; the 12-character minimum carries it. Add a rate-limit binding if that stops being enough.
-app.use(basicAuth({
-  realm: "KeyReply",
-  verifyUser: async (user, password, c) => user === "admin" && (await safeEqual(password, (c as Context<App>).env.ADMIN_PASSWORD)),
-}));
 app.use(csrf());
 // csrf() looks at form posts only. Browsers already block JSON from other sites; this does not depend on that.
 app.use(async (c, next) => {
@@ -75,6 +71,67 @@ app.use(async (c, next) => {
 app.use(async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
+});
+
+app.all("/api/auth/*", (c) => createAuth(c.env, new URL(c.req.url).origin).handler(c.req.raw));
+
+// Only paths on this site, so a crafted link cannot send the owner elsewhere after signing in.
+function safePath(c: Context, path: unknown): string {
+  const { origin } = new URL(c.req.url);
+  const url = typeof path === "string" && URL.canParse(path, origin) ? new URL(path, origin) : null;
+  return url?.origin === origin ? url.pathname + url.search : "/";
+}
+function withCookies(c: Context, location: string, from: Response) {
+  for (const cookie of from.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
+  return c.redirect(location, 303);
+}
+const TOO_MANY = "Too many attempts. Wait a minute and try again.";
+
+app.get("/login", async (c) => {
+  if (!(await hasOwner(c.env))) return c.redirect("/welcome");
+  return c.html(<LoginPage next={safePath(c, c.req.query("next"))} />);
+});
+app.post("/login", async (c) => {
+  const form = await c.req.parseBody();
+  const email = String(form.email ?? "").trim();
+  const next = safePath(c, form.next);
+  const result = await authPost(c.env, c.req.raw, "/sign-in/email", { email, password: String(form.password ?? "") });
+  if (result.ok) return withCookies(c, next, result);
+  const limited = result.status === 429;
+  return c.html(<LoginPage next={next} email={email} error={limited ? TOO_MANY : "The email or the password is not right."} />, limited ? 429 : 401);
+});
+
+// Creates the owner's account on a new install, and recovers it later.
+app.get("/welcome", async (c) => c.html(<ClaimPage exists={await hasOwner(c.env)} />));
+app.post("/welcome", async (c) => {
+  const form = await c.req.parseBody();
+  const text = (name: string) => String(form[name] ?? "");
+  const email = text("email").trim();
+  const claim = await authPost(c.env, c.req.raw, "/owner/claim", { code: text("code").trim(), email, password: text("password") });
+  if (claim.ok) {
+    const session = await authPost(c.env, c.req.raw, "/sign-in/email", { email, password: text("password") });
+    return withCookies(c, "/", session);
+  }
+  const error = { 400: "Use a valid email and a password of at least 12 characters.", 401: "That is not the admin password from Cloudflare.", 429: TOO_MANY }[claim.status] ?? "That did not work. Try again in a minute.";
+  return c.html(<ClaimPage exists={await hasOwner(c.env)} email={email} error={error} />, claim.status as 400);
+});
+
+app.post("/logout", async (c) => withCookies(c, "/login", await authPost(c.env, c.req.raw, "/sign-out", {})));
+
+// Scripts and agents use the admin password; people use their account.
+app.use("/api/*", async (c, next) => {
+  const { success } = await c.env.API_LIMIT.limit({ key: c.req.header("cf-connecting-ip") ?? "local" });
+  return success ? next() : c.json({ error: TOO_MANY }, 429);
+});
+app.use("/api/*", basicAuth({
+  realm: "KeyReply API",
+  verifyUser: async (user, password, c) => user === "admin" && (await safeEqual(password, (c as Context<App>).env.ADMIN_PASSWORD)),
+}));
+app.use(async (c, next) => {
+  if (c.req.path.startsWith("/api/")) return next();
+  const session = await createAuth(c.env, new URL(c.req.url).origin).api.getSession({ headers: c.req.raw.headers });
+  if (session) return next();
+  return c.redirect(c.req.method === "GET" && c.req.path !== "/" ? `/login?next=${encodeURIComponent(c.req.path)}` : "/login", 303);
 });
 
 const problem = (env: Env) => getSetting(env, "connection_error");

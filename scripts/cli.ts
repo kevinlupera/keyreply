@@ -32,7 +32,7 @@ async function call(method: string, path: string, body?: unknown): Promise<any> 
     body: body === undefined ? undefined : JSON.stringify(body),
     redirect: "error",
   }).catch(() => fail(`Could not reach ${base}`));
-  if (response.status === 401) fail("Wrong password. Check KEYREPLY_PASSWORD in .env.");
+  if (response.status === 401) fail("Wrong password. KEYREPLY_PASSWORD in .env must be the ADMIN_PASSWORD from Cloudflare.");
   if (response.status === 503) fail("The Worker is missing ADMIN_PASSWORD or ENCRYPTION_KEY. Open its address for instructions.");
   const data = await response.json().catch(() => null);
   if (!response.ok) fail(JSON.stringify(data ?? { error: `HTTP ${response.status}` }, null, 2));

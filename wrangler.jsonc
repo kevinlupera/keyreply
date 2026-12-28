@@ -15,5 +15,7 @@
       { "queue": "keyreply-send", "max_batch_size": 10, "max_batch_timeout": 1, "max_concurrency": 1, "max_retries": 100 }
     ]
   },
+  // Slows down password guessing on the JSON API. The sign-in pages have their own limits.
+  "ratelimits": [{ "name": "API_LIMIT", "namespace_id": "48213", "simple": { "limit": 60, "period": 60 } }],
   "triggers": { "crons": ["17 * * * *"] }
 }

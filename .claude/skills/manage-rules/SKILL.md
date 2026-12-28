@@ -7,7 +7,7 @@ description: Create, change, pause or delete KeyReply keyword rules. Use when so
 
 Run `bun run kr rules list` first: change an existing rule instead of adding a second one for the same keyword.
 
-If it says `.env` is missing values, ask the person to create `.env` themselves with `KEYREPLY_URL=https://their-worker-address` and `KEYREPLY_PASSWORD=` their panel password. Do not open that file. They can also do everything in the panel.
+If it says `.env` is missing values, ask the person to create `.env` themselves with `KEYREPLY_URL=https://their-worker-address` and `KEYREPLY_PASSWORD=` the `ADMIN_PASSWORD` from Cloudflare, not their account password. Do not open that file. They can also do everything in the panel.
 
 ## From a request to a rule
 
