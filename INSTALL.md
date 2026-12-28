@@ -45,18 +45,35 @@ They need Workers Paid for real use: dash.cloudflare.com, Workers & Pages, Plans
 
 Meta requires every reply tool to run on an app. This one is theirs, and it does not need App Review.
 
-**If you can use MCP servers**, add Meta's: `https://mcp.facebook.com/devtools`. In Claude Code: `claude mcp add --transport http meta_devtools https://mcp.facebook.com/devtools`, then they run `/mcp` to sign in. In Meta's window they select the portfolio with their Instagram account, and **all current and future apps**. Then, after a yes, you:
+**If you can use MCP servers**, use Meta's official one: `https://mcp.facebook.com/devtools`. It is in beta and Meta is opening it gradually.
 
-1. List the portfolios and confirm the right one by name (`devtools_business_list`).
+| Agent | How to add it |
+| --- | --- |
+| Claude Code, Cursor | Already set up in this folder. Open the agent here and approve `meta_devtools`. In Claude Code they sign in with `/mcp`. From another folder: `claude mcp add --transport http meta_devtools https://mcp.facebook.com/devtools` |
+| Codex | `codex mcp add meta_devtools --url https://mcp.facebook.com/devtools` |
+| OpenCode | `opencode mcp add meta_devtools --url https://mcp.facebook.com/devtools`, then `/mcps` to sign in |
+| Claude Desktop | Settings, Connectors, Add custom connector, with that address |
+| Others | [Meta's guide](https://developers.facebook.com/documentation/mcp/connect-an-mcp-client) |
+
+They sign in to Meta themselves. In Meta's window they select the portfolio with their Instagram account, and **all current and future apps**. If Meta answers "It looks like this app isn't available", their account does not have access yet: use the manual way below.
+
+Then:
+
+1. List the portfolios and confirm the right one by name (`devtools_business_list`). If it is missing, they did not select it when signing in.
 2. Create the app (`devtools_app_create`). Its name cannot include Insta, Gram, Face, Book or FB. Ask which contact email to use.
 3. Link it to the portfolio (`devtools_app_business_manage`).
-4. Add the use case `INSTAGRAM_BUSINESS` (`devtools_app_use_cases_manage`).
+4. Add the use case `INSTAGRAM_BUSINESS` (`devtools_app_use_cases_manage`). This cannot be undone from here.
+5. Confirm it is there (`devtools_app_use_cases`, `list_configured`).
+
+The tools that change something return a summary first. Show it, and go on only after a yes.
+
+Keep the app id: `https://developers.facebook.com/apps/<app id>/settings/basic/` opens the page for the next step.
 
 **If you cannot**, they follow step 1 of the Setup page, with your help.
 
 ## 4. Get the two values
 
-These stay manual. The Setup page shows each step with the addresses ready to copy. Guide them through steps 2 to 5:
+These stay manual: Meta's MCP server never returns secrets or tokens, and cannot send the tester invite. The Setup page shows each step with the addresses ready to copy. Guide them through steps 2 to 5:
 
 - **App secret** (step 2): in App settings, Basic. They paste the privacy address there too.
 - **Configuration** (step 3): keep the values Meta suggests.
@@ -67,13 +84,18 @@ If you can control their browser, you may click through these pages, but they si
 
 They choose **Connect Instagram** and should see "Connected as @their-account". KeyReply sets the webhook by itself.
 
+With Meta's MCP server, check instead of asking:
+
+- `devtools_app`, `basic_settings`: `privacy_policy_url` is their address ending in `/privacy`.
+- `devtools_webhook_list`, `list_subscriptions`: `instagram` points to their address ending in `/webhook`, with `comments`, `live_comments`, `messages` and `messaging_postbacks`.
+
 ## 5. Publish the Meta app
 
-They choose **Publish** in the Meta app. Until then only people with a role on the app get answers.
+They choose **Publish** in the Meta app. Until then only people with a role on the app get answers. With the MCP server, `devtools_app`, `basic_settings` shows `is_live: true` once it is done.
 
 ## 6. First rule
 
-Ask: "What word should people write, and what should they get back?" Then follow `.claude/skills/manage-rules/SKILL.md`. `bun run kr` already works: `setup` saved its settings.
+Ask: "What word should people write, and what should they get back?" Then follow `.agents/skills/manage-rules/SKILL.md`. `bun run kr` already works: `setup` saved its settings.
 
 Suggest an uncommon word for the first test: rules answer real people from the moment they are saved.
 
@@ -83,6 +105,6 @@ Suggest an uncommon word for the first test: rules answer real people from the m
 2. They look on the phone, also in message requests.
 3. You run `bun run kr doctor` and `bun run kr activity`.
 
-If it did not arrive, follow `.claude/skills/troubleshoot/SKILL.md`. Do not say it is finished before the message arrives.
+If it did not arrive, follow `.agents/skills/troubleshoot/SKILL.md`. Do not say it is finished before the message arrives.
 
 At the end, tell them where their panel is, that they can ask you to change what it answers at any time, and to save their account password and the admin password in a password manager.

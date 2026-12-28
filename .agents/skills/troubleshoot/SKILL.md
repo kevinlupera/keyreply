@@ -7,6 +7,17 @@ description: Find out why KeyReply did not answer, answered late or stopped. Use
 
 Start with `bun run kr doctor` and `bun run kr activity` (or the Setup and Activity pages). Find where it stopped before changing anything.
 
+If Meta's MCP server is connected (`https://mcp.facebook.com/devtools`, see step 3 of `INSTALL.md`), it answers part of this without asking the person to look around Meta's site. Find the app with `devtools_app_list`, then:
+
+| Question | Tool |
+| --- | --- |
+| Is the app published? | `devtools_app`, `basic_settings`: `is_live` |
+| Does Instagram know where to send events? | `devtools_webhook_list`, `list_subscriptions`: `instagram`, with the address ending in `/webhook` |
+| Did Meta restrict the app? | `devtools_compliance`, `status` |
+| Is it near a limit? | `devtools_api_usage`, `rate_limits` |
+
+It cannot see the tester invite or the access token.
+
 ## Nothing in Activity
 
 Instagram did not send the event, or no rule matched.

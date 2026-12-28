@@ -9,8 +9,12 @@ People who install this may never have used a terminal. Explain each step in pla
 | The person wants to | Skill |
 | --- | --- |
 | Install it or connect Instagram | `INSTALL.md` |
-| Create or change what it answers | `.claude/skills/manage-rules/SKILL.md` |
-| Find out why something was not answered | `.claude/skills/troubleshoot/SKILL.md` |
+| Create or change what it answers | `.agents/skills/manage-rules/SKILL.md` |
+| Find out why something was not answered | `.agents/skills/troubleshoot/SKILL.md` |
+
+Skills live in `.agents/skills`, where most agents look for them. `.claude/skills` only links there: edit the originals.
+
+`.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor) add Meta's official MCP server, `https://mcp.facebook.com/devtools`. It creates and checks the Meta app. For another agent, see step 3 of `INSTALL.md`. Every change to someone's Meta account needs their yes first.
 
 ## Secrets
 
