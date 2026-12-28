@@ -24,7 +24,7 @@ const en = {
   flows: {
     h: "What if one message is not enough?",
     p: "Then ask first. Draw the conversation on a canvas, and see how many people took each path.",
-    alt: "The flow editor. A keyword leads to a question with a button, then to a condition that checks whether the person follows the account, and then to a different guide for each answer. Every card shows how many messages were sent.",
+    alt: "Building a flow: a keyword, a question with two buttons and a different answer for each. Then the same flow 30 days later, with how many people tapped each button and opened the link.",
     items: [
       ["Buttons", "Up to three per message. Each one opens a link or continues the flow with its own answer."],
       ["Waits", "Follow up 1 to 23 hours later. If the person writes something else meanwhile, the follow-up stops."],
@@ -147,7 +147,7 @@ const es: typeof en = {
   flows: {
     h: "¿Y si un mensaje no alcanza?",
     p: "Entonces pregunte primero. Dibuje la conversación en un lienzo y vea cuánta gente tomó cada camino.",
-    alt: "El editor de flows. Una palabra clave lleva a una pregunta con un botón, luego a una condición que revisa si la persona sigue la cuenta, y después a una guía distinta para cada respuesta. Cada tarjeta muestra cuántos mensajes se enviaron.",
+    alt: "Armado de un flow: una palabra clave, una pregunta con dos botones y una respuesta distinta para cada uno. Luego el mismo flow 30 días después, con cuánta gente tocó cada botón y abrió el enlace.",
     items: [
       ["Botones", "Hasta tres por mensaje. Cada uno abre un enlace o sigue el flow con su propia respuesta."],
       ["Esperas", "Envíe un seguimiento de 1 a 23 horas después. Si la persona escribe otra cosa mientras tanto, el seguimiento se detiene."],
@@ -324,7 +324,7 @@ function render(t: typeof en): string {
 
 <section id="flows">
   ${talk(t.flows)}
-  <figure class="canvas"><div tabindex="0" role="region" aria-label="${e(t.flows.h)}"><img src="${t.base}flow-${t.lang}.webp" alt="${e(t.flows.alt)}" width="2560" height="1120" loading="lazy"></div><figcaption>${e(t.flows.note)}</figcaption></figure>
+  <figure class="canvas"><video src="${t.base}demo-${t.lang}.mp4" poster="${t.base}demo-${t.lang}.webp" width="2000" height="1200" aria-label="${e(t.flows.alt)}" controls muted loop playsinline preload="none"></video><figcaption>${e(t.flows.note)}</figcaption></figure>
   ${list(t.flows.items)}
 </section>
 

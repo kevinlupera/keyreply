@@ -74,3 +74,9 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     setTimeout(() => (button.textContent = label), 2000);
   });
 }
+
+// The recording plays only while it is on screen, and never by itself for people who asked for less motion.
+const video = document.querySelector("video");
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  new IntersectionObserver(([entry]) => (entry.isIntersecting ? video.play().catch(() => {}) : video.pause()), { threshold: 0.5 }).observe(video);
+}

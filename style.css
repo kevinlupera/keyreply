@@ -13,7 +13,7 @@ h1, h2, h3, .logo, dt { font-family: var(--head); text-wrap: balance; }
 h1, h2, h3, p, dl, dd, ol, ul, figure, pre { margin: 0; }
 h3 { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
 a { color: inherit; text-underline-offset: 0.2em; }
-figure img { display: block; width: 100%; height: auto; }
+figure :is(img, video) { display: block; width: 100%; height: auto; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 [hidden] { display: none !important; }
 .small, figcaption { font-size: 1rem; }
@@ -91,8 +91,7 @@ section > p { max-width: 44rem; }
 .points dt { margin-bottom: 0.375rem; font-size: 1.625rem; font-weight: 700; line-height: 1.15; }
 .points dd { max-width: 34rem; }
 .canvas { margin-inline: calc(50% - 50vw); }
-.canvas div { overflow-x: auto; border-block: var(--line); background: #fff; }
-.canvas img { min-width: 60rem; }
+.canvas video { border-block: var(--line); background: #fff; }
 .canvas figcaption { padding: 0.75rem var(--side) 0; }
 .phone { justify-self: center; width: min(20rem, 82%); rotate: 3deg; }
 .phone img { border: 0.625rem solid var(--ink); border-radius: 2.75rem; }
@@ -154,8 +153,7 @@ footer p { max-width: 50rem; font-size: 1rem; }
   .lab { grid-column: auto; padding-right: 1.5rem; }
   .talk .ours { margin-right: 4vw; }
   .canvas { margin-inline: calc(50% - min(50vw - 2rem, 46rem)); }
-  .canvas div { border: var(--line); border-radius: 2rem; }
-  .canvas img { min-width: 0; }
+  .canvas video { border: var(--line); border-radius: 2rem; }
   .canvas figcaption { padding-inline: 1.25rem; }
   /* The phone stands beside the conversation. */
   .results { grid-template-columns: minmax(0, 1fr) 24rem !important; column-gap: 6rem !important; }
