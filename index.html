@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyReply: Instagram keyword replies on your own account</title>
+<meta name="description" content="Someone comments your word and gets your message with your link. Open source, on your own Cloudflare account, through Meta's official API.">
+<link rel="canonical" href="https://kevinlupera.github.io/keyreply/">
+<link rel="alternate" hreflang="en" href="https://kevinlupera.github.io/keyreply/">
+<link rel="alternate" hreflang="es" href="https://kevinlupera.github.io/keyreply/es/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="KeyReply: Instagram keyword replies on your own account">
+<meta property="og:description" content="Someone comments your word and gets your message with your link. Open source, on your own Cloudflare account, through Meta's official API.">
+<meta property="og:url" content="https://kevinlupera.github.io/keyreply/">
+<meta property="og:image" content="https://kevinlupera.github.io/keyreply/og-en.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="./"><img src="icon.svg" alt="" width="32" height="32">KeyReply</a>
+  <nav aria-label="Main"><a href="#flows">Flows</a><a href="#inside">How it works</a><a href="#data">Your data</a><a href="#install">Install</a><a href="https://github.com/kevinlupera/keyreply">GitHub</a></nav>
+  <a class="language" href="es/" lang="es" hreflang="es">Español</a>
+</header>
+<main>
+<section class="hero">
+  <div class="pitch">
+    <h1><span>Someone comments your word.</span> <span>They get your link.</span></h1>
+    <p class="lead">KeyReply answers comments, direct messages and story replies on Instagram, from your own account and in seconds. You run it yourself, so nobody else holds your contacts.</p>
+    <div class="actions"><a class="button" href="https://deploy.workers.cloudflare.com/?url=https://github.com/kevinlupera/keyreply">Deploy to Cloudflare</a><a class="button quiet" href="https://github.com/kevinlupera/keyreply">See the code on GitHub</a></div>
+    <p class="soft">Open source, MIT licensed. Cloudflare costs $5 a month; KeyReply costs nothing.</p>
+  </div>
+  <div class="demo" role="group" aria-label="Try a keyword" data-texts="{&#34;label&#34;:&#34;Try a keyword&#34;,&#34;rule&#34;:&#34;The rule: when someone comments&#34;,&#34;word&#34;:&#34;guide&#34;,&#34;post&#34;:&#34;Your reel&#34;,&#34;inbox&#34;:&#34;Their messages&#34;,&#34;first&#34;:&#34;GUIDE please!&#34;,&#34;placeholder&#34;:&#34;Write a comment&#34;,&#34;send&#34;:&#34;Comment&#34;,&#34;say&#34;:&#34;Here is the guide you asked for.&#34;,&#34;button&#34;:&#34;Open guide&#34;,&#34;pub&#34;:&#34;Sent! Check your messages.&#34;,&#34;empty&#34;:&#34;Nothing here yet.&#34;,&#34;quiet&#34;:&#34;No keyword in that comment, so KeyReply stays quiet.&#34;,&#34;hit&#34;:&#34;The message goes first. The public reply goes out only once it is confirmed.&#34;,&#34;again&#34;:&#34;Each person gets one reply a day per rule on comments, so the same keyword again sends nothing.&#34;,&#34;try&#34;:&#34;Or try one of these:&#34;,&#34;samples&#34;:[&#34;Can I get the Guide?&#34;,&#34;guides&#34;,&#34;Great video!&#34;],&#34;you&#34;:&#34;you&#34;,&#34;brand&#34;:&#34;yourbrand&#34;,&#34;reset&#34;:&#34;Start again&#34;}">
+    <p class="rule">The rule: when someone comments <b>guide</b></p>
+    <div class="screens">
+      <div class="post">
+        <h2>Your reel</h2>
+        <div class="comments"><p><b>you</b> GUIDE please!</p><p class="answer"><b>yourbrand</b> Sent! Check your messages.</p></div>
+        <form hidden><input name="comment" maxlength="80" autocomplete="off" aria-label="Write a comment" placeholder="Write a comment"><button class="button">Comment</button></form>
+      </div>
+      <div class="chat">
+        <h2>Their messages</h2>
+        <div class="messages"><div class="bubble"><p>Here is the guide you asked for.</p><span>Open guide</span></div></div>
+      </div>
+    </div>
+    <p class="status" role="status">The message goes first. The public reply goes out only once it is confirmed.</p>
+    <div class="samples" hidden><p>Or try one of these:</p><button type="button">Can I get the Guide?</button><button type="button">guides</button><button type="button">Great video!</button></div>
+  </div>
+</section>
+
+<section id="flows">
+  <div class="intro"><h2>Ask first, then send the right thing</h2><p>One message is often enough. When it is not, draw the conversation on a canvas and see how many people took each path.</p></div>
+  <figure class="canvas"><div tabindex="0" role="region" aria-label="Ask first, then send the right thing"><img src="flow-en.webp" alt="The flow editor. A keyword leads to a question with a button, then to a condition that checks whether the person follows the account, and then to a different guide for each answer. Every card shows how many messages were sent." width="2560" height="1120" loading="lazy"></div><figcaption>Sample data.</figcaption></figure>
+  <dl class="points"><div><dt>Buttons</dt><dd>Up to three per message. Each one opens a link or continues the flow with its own answer.</dd></div><div><dt>Waits</dt><dd>Follow up 1 to 23 hours later. If the person writes something else meanwhile, the follow-up stops.</dd></div><div><dt>Do they follow you?</dt><dd>Take one path for followers and another for everyone else. Instagram only tells once the person has written or tapped a button.</dd></div><div><dt>Checks as you draw</dt><dd>The editor marks steps that lead nowhere and messages Instagram would not allow. You can try the whole flow before saving it.</dd></div></dl>
+</section>
+
+<section>
+  <h2>What a rule can do</h2>
+  <dl class="points"><div><dt>Listen where you choose</dt><dd>Comments, live comments, direct messages and replies to stories. On every post, or on just one.</dd></div><div><dt>Match whole words</dt><dd>Capitals and accents do not matter. A rule can have up to 20 keywords, and * answers everything.</dd></div><div><dt>Reply in public too</dt><dd>Leave a reply under the comment, after the private message is confirmed.</dd></div><div><dt>Avoid repeating itself</dt><dd>One reply a day per person and rule on comments. In messages, a one-minute pause stops loops with other bots.</dd></div><div><dt>Change from anywhere</dt><dd>The panel is made for phones first, in English and Spanish.</dd></div><div><dt>Take orders from your AI</dt><dd>Open the KeyReply folder in an AI agent and say: when someone comments GUIDE, send them this link.</dd></div></dl>
+</section>
+
+<section class="results">
+  <div><h2>Know which keyword worked</h2><p>Every rule shows how many people it reached over the last 30 days. Flows also show what people tapped.</p><dl class="points"><div><dt>Link clicks, if you want them</dt><dd>Off by default. Turn it on and your links pass through your own address first, so you can see how many people opened them.</dd></div><div><dt>A contact list that is yours</dt><dd>Everyone who wrote a keyword, with your own tags. Search it, or download it as CSV.</dd></div><div><dt>The reason, when something fails</dt><dd>Each reply shows whether it was sent, is waiting or failed, and why. If Instagram rejects your token, the panel tells you within the hour.</dd></div></dl></div>
+  <figure class="phone"><img src="activity-en.webp" alt="The Activity page on a phone: replies sent per day over 30 days, and replies by rule." width="780" height="1560" loading="lazy"><figcaption>Sample data.</figcaption></figure>
+</section>
+
+<section id="inside">
+  <h2>From the comment to the message</h2>
+  <ol class="steps"><li><h3>Instagram reports the comment</h3><p>KeyReply checks Meta's signature. Anything unsigned is refused.</p></li><li><h3>It looks for your keyword</h3><p>No match, nothing happens and nothing is stored.</p></li><li><h3>It saves the reply before confirming</h3><p>If saving fails, Instagram is told to deliver the event again. No comment is lost on the way in.</p></li><li><h3>The message goes out in order</h3><p>Replies wait in a queue, so a viral post does not send everything at once.</p></li><li><h3>Then the public reply</h3><p>Only after Instagram confirms the message, so you never announce something that did not arrive.</p></li></ol>
+  <h3>When Instagram does not cooperate</h3>
+  <table><thead><tr><th scope="col">What happens</th><th scope="col">What KeyReply does</th></tr></thead><tbody><tr><th scope="row">Instagram asks to slow down</th><td>Waits and tries again, for up to 3 days on comments and 1 day on messages.</td></tr><tr><th scope="row">Instagram does not confirm a message</th><td>Does not send it again. It may have arrived, and a duplicate is worse.</td></tr><tr><th scope="row">Your access token stops working</th><td>Shows a warning in the panel with the way to reconnect.</td></tr><tr><th scope="row">The same event arrives twice</th><td>Answers it once.</td></tr></tbody></table>
+</section>
+
+<section id="data">
+  <div class="intro"><h2>Your database, and what is in it</h2><p>Everything lives in your Cloudflare account. There is no KeyReply server in between.</p></div>
+  <table><thead><tr><th scope="col">What</th><th scope="col">Kept for</th></tr></thead><tbody><tr><th scope="row">What people write to you</th><td>Never stored</td></tr><tr><th scope="row">Who got a reply, when and the result</th><td>30 days</td></tr><tr><th scope="row">When someone first opened a link, if you count clicks</th><td>30 days</td></tr><tr><th scope="row">Contacts: Instagram ID, username, dates and your tags</th><td>12 months after their last keyword or tap, or until you delete them</td></tr><tr><th scope="row">Your rules</th><td>Until you delete them</td></tr><tr><th scope="row">Your app secret and access token</th><td>Encrypted, until you disconnect</td></tr></tbody></table>
+  <p>Setup has a button that disconnects Instagram and erases everything.</p>
+</section>
+
+<section id="install" class="sheet">
+  <div class="intro"><h2>Install it in about half an hour</h2><p>Most of that time goes to Meta's site. Meta requires every reply tool to run on an app, and this one will be yours. You do not need App Review for your own account.</p></div>
+  <div class="ways">
+    <div><h3>Ask your AI to do it</h3><p>Open Claude Code, or another agent that can use your computer, and paste this. It does the technical work and tells you when to click. If it can use MCP servers, it also creates your Meta app through Meta's official one, after you approve.</p><pre id="prompt">Install KeyReply for me. Read https://raw.githubusercontent.com/kevinlupera/keyreply/main/INSTALL.md and follow it step by step.</pre><button type="button" class="button quiet" data-copy="prompt" data-copied="Copied" hidden>Copy</button><p class="soft">Never paste passwords or tokens in the chat.</p></div>
+    <div><h3>Or do it yourself, without a terminal</h3><ol><li>Choose Deploy to Cloudflare. Pick an admin password and a random encryption key, and save both.</li><li>Open your new address and create your account with that admin password.</li><li>Follow the Setup page. It walks you through creating the Meta app, with the addresses ready to copy.</li><li>Publish the Meta app, create a rule and write the keyword from another account.</li></ol><a class="button" href="https://deploy.workers.cloudflare.com/?url=https://github.com/kevinlupera/keyreply">Deploy to Cloudflare</a></div>
+  </div>
+  <h3>What you need</h3>
+  <ul class="needs"><li><span>A public Instagram business or creator account</span><b>Free</b></li><li><span>A Meta business portfolio with that account in it</span><b>Free</b></li><li><span>Cloudflare Workers Paid</span><b>$5 a month</b></li><li><span>A GitHub account, for your copy of the code</span><b>Free</b></li></ul>
+</section>
+
+<section>
+  <div class="intro"><h2>Before you decide</h2><p>Some of these are Instagram's rules and apply to every tool. The rest are choices.</p></div>
+  <div class="ways"><div><h3>Instagram's limits</h3><ul><li>One private message per comment, within 7 days of it.</li><li>Messages only within 24 hours of the person's last one.</li><li>A cap on how many messages an account can send. On a viral post, replies go out later.</li><li>Buttons may not show on a computer.</li></ul></div><div><h3>What KeyReply leaves out</h3><ul><li>No inbox. You keep answering people in the Instagram app.</li><li>No AI answers. It sends what you wrote.</li><li>One Instagram account per install.</li></ul></div></div>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <div class="faq"><details><summary>Does it use an unofficial API or my Instagram password?</summary><p>No. It uses Meta's official API with an app you create. You never give KeyReply your Instagram password.</p></details><details><summary>Why does it cost $5 a month if it is free?</summary><p>KeyReply is free. The $5 is Cloudflare's Workers Paid plan, which you pay to Cloudflare directly.</p></details><details><summary>Can I use it next to ManyChat?</summary><p>Not on the same conversations. If another tool controls a chat, Instagram refuses KeyReply's message. Disconnect the other tool from the account first.</p></details><details><summary>Why did my test not get an answer?</summary><p>Usually the Meta app is not published yet, the tester invite was not accepted, or the comment came from the same account. The Setup page lists what to check, in order.</p></details></div>
+</section>
+
+<section>
+  <div class="intro"><h2>For developers</h2><p>One Cloudflare Worker in TypeScript, one D1 database and one queue. Pages are rendered on the server with Hono; only the flow editor needs JavaScript.</p></div>
+  <pre tabindex="0">git clone https://github.com/kevinlupera/keyreply.git
+cd keyreply
+bun install
+bun run setup     # install on Cloudflare, safe to repeat
+bun run kr help   # manage rules from the terminal</pre>
+  <p>There is a JSON API behind the same password, skills for AI agents, and tests that run on real Instagram webhooks with the personal data removed. <a href="https://github.com/kevinlupera/keyreply/blob/main/README.md">Read the README</a></p>
+</section>
+
+<section class="end"><h2 class="bubble">Pick a word. Write what they get back.</h2><div class="actions"><a class="button" href="https://deploy.workers.cloudflare.com/?url=https://github.com/kevinlupera/keyreply">Deploy to Cloudflare</a><a class="button quiet" href="https://github.com/kevinlupera/keyreply">See the code on GitHub</a></div></section>
+</main>
+<footer><p>MIT licensed. Its handling of Meta's undocumented behavior builds on what FewChat and OpenReply published. Not affiliated with Meta, Instagram, Cloudflare or ManyChat.</p></footer>
+</body>
+</html>
