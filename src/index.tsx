@@ -39,7 +39,13 @@ app.post("/webhook", bodyLimit({ maxSize: 1024 * 1024 }), async (c) => {
   if (!connection) return c.text("Not connected", 503);
   const body = await c.req.text();
   if (!(await validSignature(connection.appSecret, body, c.req.header("x-hub-signature-256")))) return c.text("Bad signature", 401);
-  await receive(c.env, connection, JSON.parse(body));
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    // Signed but unreadable. Answer 200, or Meta repeats it for 36 hours.
+  }
+  await receive(c.env, connection, payload);
   return c.text("ok");
 });
 
@@ -61,6 +67,11 @@ app.use(basicAuth({
   verifyUser: async (user, password, c) => user === "admin" && (await safeEqual(password, (c as Context<App>).env.ADMIN_PASSWORD)),
 }));
 app.use(csrf());
+// csrf() looks at form posts only. Browsers already block JSON from other sites; this does not depend on that.
+app.use(async (c, next) => {
+  const origin = c.req.header("origin");
+  return origin && origin !== new URL(c.req.url).origin ? c.text("Forbidden", 403) : next();
+});
 app.use(async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");

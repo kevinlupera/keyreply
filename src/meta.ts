@@ -8,6 +8,10 @@ const GRAPH = "https://graph.facebook.com/v27.0";
 const FIELDS = ["comments", "live_comments", "messages"];
 const NEEDED_SCOPES = ["instagram_basic", "instagram_manage_messages", "instagram_manage_comments"];
 
+const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(object) : []);
+const object = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {});
+const hideSecrets = (text: string) => text.replace(/EA[A-Za-z0-9]{20,}|\d+\|[\w-]+|\b[0-9a-f]{32}\b/gi, "[hidden]");
+
 // status 0 = no answer: the call may still have reached Instagram.
 async function graph(token: string, path: string, options: { method?: string; query?: Record<string, string>; body?: Json } = {}): Promise<Result> {
   const url = `${GRAPH}${path}${options.query ? `?${new URLSearchParams(options.query)}` : ""}`;
@@ -18,7 +22,10 @@ async function graph(token: string, path: string, options: { method?: string; qu
       body: options.body ? JSON.stringify(options.body) : undefined,
       signal: AbortSignal.timeout(30_000),
     });
-    return { status: response.status, body: await response.json<Json>() };
+    const body = object(await response.json());
+    // Error text reaches the panel and the activity log, and Meta sometimes quotes the credential it rejected.
+    if (body.error?.message) body.error.message = hideSecrets(String(body.error.message));
+    return { status: response.status, body };
   } catch {
     return { status: 0, body: {} };
   }
@@ -31,12 +38,15 @@ export interface IncomingEvent extends Incoming {
   commentId: string | null;
 }
 
-export function parseEvents(payload: Json, accountId: string): IncomingEvent[] {
+// Tolerates any shape: one odd entry must not stop the others in the same delivery.
+export function parseEvents(payload: unknown, accountId: string): IncomingEvent[] {
   const events: IncomingEvent[] = [];
-  for (const entry of payload?.entry ?? []) {
+  for (const entry of list(object(payload).entry)) {
     if (String(entry.id) !== accountId) continue;
-    for (const { field, value } of entry.changes ?? []) {
-      const commentId = value?.id ?? value?.comment_id;
+    for (const change of list(entry.changes)) {
+      const { field } = change;
+      const value = object(change.value);
+      const commentId = value.id ?? value.comment_id;
       if (!/^(live_)?comments$/.test(field) || !commentId || !value.from?.id || typeof value.text !== "string") continue;
       // Our own comments and public replies come back as events too.
       if (String(value.from.id) === accountId || value.from.self_ig_scoped_id) continue;
@@ -47,11 +57,11 @@ export function parseEvents(payload: Json, accountId: string): IncomingEvent[] {
         // A comment on an ad names the ad's copy of the post first, then the original.
         mediaIds: [value.media?.id, value.media?.original_media_id].filter(Boolean).map(String),
         personId: String(value.from.id),
-        username: value.from.username ?? null,
+        username: typeof value.from.username === "string" ? value.from.username : null,
         commentId: String(commentId),
       });
     }
-    for (const { sender, message } of entry.messaging ?? []) {
+    for (const { sender, message } of list(entry.messaging)) {
       if (!message?.mid || message.is_echo || typeof message.text !== "string" || !sender?.id || String(sender.id) === accountId) continue;
       events.push({
         eventId: `message:${message.mid}`,

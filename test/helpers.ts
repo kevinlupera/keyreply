@@ -34,6 +34,9 @@ export async function setup({ connected = true } = {}) {
         queue.push(job);
         if (options?.delaySeconds) delays.push(options.delaySeconds);
       },
+      sendBatch: async (jobs: any[]) => {
+        for (const job of jobs) await env.SEND_QUEUE.send(job.body);
+      },
     },
     ADMIN_PASSWORD: "correct horse battery",
     ENCRYPTION_KEY: "k".repeat(40),
