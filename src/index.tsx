@@ -12,7 +12,7 @@ import type { Flow } from "./flow";
 import { connect, disconnect, recentMedia, subscribe } from "./meta";
 import { consume, housekeeping, receive } from "./process";
 import { type RuleErrors, type RuleInput, getRule, listRules, parseRule, saveRule } from "./rules";
-import { loadStats } from "./stats";
+import { loadStats, ruleNumbers } from "./stats";
 import { type Env, type SendJob, getSetting, loadConnection, verifyToken } from "./store";
 import { ActivityPage, ClaimPage, FlowPage, LegalPage, LoginPage, NotReadyPage, PageLanguage, RuleForm, RulesPage, SetupPage } from "./views";
 
@@ -165,7 +165,7 @@ async function showForm(c: Context<App>, rule: Partial<RuleInput>, id?: number, 
   const connection = await loadConnection(c.env);
   if (!connection) return c.redirect("/setup");
   return page(c,
-    <RuleForm account={connection.username} problem={await problem(c.env)} media={await recentMedia(connection)} rule={rule} id={id} errors={errors ?? {}} />,
+    <RuleForm account={connection.username} problem={await problem(c.env)} media={await recentMedia(connection)} rule={rule} id={id} numbers={id ? await ruleNumbers(c.env, id) : undefined} errors={errors ?? {}} />,
     errors ? 422 : 200,
   );
 }
@@ -183,7 +183,7 @@ async function showFlow(c: Context<App>, rule: Partial<RuleInput> & { flow: Flow
     "SELECT node AS key, COUNT(*) AS total FROM sends WHERE rule_id = ?1 AND status = 'sent' AND node IS NOT NULL GROUP BY 1 UNION ALL SELECT via, COUNT(*) FROM sends WHERE rule_id = ?1 AND kind = 'tap' GROUP BY 1",
   ).bind(id ?? 0).all<{ key: string; total: number }>();
   const counts = Object.fromEntries(results.map((row) => [row.key, row.total]));
-  return page(c, <FlowPage rule={rule} id={id} media={await recentMedia(connection)} counts={counts} arrange={arrange} unsaved={Boolean(error)} error={error} />, error ? 422 : 200);
+  return page(c, <FlowPage rule={rule} id={id} media={await recentMedia(connection)} counts={counts} numbers={await ruleNumbers(c.env, id ?? 0)} arrange={arrange} unsaved={Boolean(error)} error={error} />, error ? 422 : 200);
 }
 app.get("/flows/new", (c) => showFlow(c, { triggers: ["comment"], flow: newFlow() }));
 app.get("/rules/new", (c) => showForm(c, { triggers: ["comment"] }));

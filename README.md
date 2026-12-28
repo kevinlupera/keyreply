@@ -50,6 +50,7 @@ Use the panel, or ask your AI from the KeyReply folder: "when someone comments G
 - Listens on every post or just one.
 - Waits and tries again when Instagram asks to slow down.
 - Shows replies by day, rule and place, and why something failed.
+- Shows how many people each rule reached and, in a flow, how many tapped each button.
 - Works in English and Spanish. It follows the browser, and you can change it in Setup.
 
 It does not have an inbox, AI answers or several accounts per install.

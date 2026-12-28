@@ -15,6 +15,8 @@ const ids = () => ["start", ...Object.keys(flow.nodes)];
 const next = (id, exit) => flow.wires[`${id}:${exit}`];
 const check = () => problems(flow, { fromComment: rule.triggers.includes("comment") });
 const card = (id) => world.querySelector(`[data-node="${id}"]`);
+// A tap can come from a message Instagram never confirmed, so a share can pass 100.
+const share = (part, whole) => (whole ? ` (${Math.min(100, Math.round((part / whole) * 100))}%)` : "");
 const hours = (count) => (Number(count) === 1 ? t("1 hour") : t("{count} hours", count));
 
 // ---------- drawing ----------
@@ -29,11 +31,12 @@ function cardHtml(id, problem) {
     : node.type === "wait"
       ? [t("Wait"), esc(hours(node.hours))]
       : [t("Send a message"), `<span class="say">${esc(node.text || t("Write the message."))}${node.buttons.filter((button) => button.url !== undefined).map((button) => `<span class="say-link">${esc(button.label || t("Button"))}</span>`).join("")}</span>`];
-  const sent = data.counts[id] ? `<span class="count">${esc(t("{count} sent", data.counts[id]))}</span>` : "";
+  const total = id === "start" ? data.numbers.people : data.counts[id];
+  const sent = total ? `<span class="count">${esc(t(id === "start" ? "People: {count}" : "{count} sent", total))}</span>` : "";
   const flag = problem ? `<span class="flag${problem.error ? "" : " soft"}">${esc(t(problem.text))}</span>` : "";
   const ports = exits(node).map((exit) => {
     const linked = next(id, exit), label = exitName(id, exit), taps = data.counts[`${id}:${exit}`];
-    return `<div class="port"><span>${esc(label)}${taps && exit !== "next" ? `<small>${esc(t("{count} tapped", taps))}</small>` : ""}</span><button type="button" data-exit="${exit}"${linked ? ' class="on"' : ""} aria-label="${esc(`${t(linked ? "Connected" : "Add step")}: ${label}`)}"><i>${linked ? "" : "+"}</i></button></div>`;
+    return `<div class="port"><span>${esc(label)}${taps && exit !== "next" ? `<small>${esc(t("{count} tapped", taps) + share(taps, data.counts[id]))}</small>` : ""}</span><button type="button" data-exit="${exit}"${linked ? ' class="on"' : ""} aria-label="${esc(`${t(linked ? "Connected" : "Add step")}: ${label}`)}"><i>${linked ? "" : "+"}</i></button></div>`;
   });
   return `<div class="card-top">${esc(name)}</div><button type="button" class="card-body">${body}${sent}${flag}</button><div class="ports">${ports.join("")}</div>`;
 }
@@ -246,6 +249,12 @@ function closePanel() {
 }
 const option = (value, label, current) => `<option value="${esc(value)}"${String(value) === String(current ?? "") ? " selected" : ""}>${esc(label)}</option>`;
 const field = (label, control) => `<label class="field"><b>${esc(t(label))}</b>${control}</label>`;
+function numbersHtml() {
+  const { sent, people, tapped, failed } = data.numbers;
+  if (!sent && !failed) return "";
+  const rows = [["Messages sent", sent], ["People", people], tapped && ["Tapped a button", tapped + share(tapped, people)], failed && ["Not delivered", failed]].filter(Boolean);
+  return `<section><h3>${esc(t("Last 30 days"))}</h3><dl class="numbers">${rows.map(([label, value]) => `<div><dt>${esc(t(label))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></section>`;
+}
 function openPanel(id) {
   selected = id;
   world.querySelectorAll(".card").forEach((element) => element.classList.toggle("selected", element.dataset.node === id));
@@ -254,7 +263,7 @@ function openPanel(id) {
   if (id === "start") {
     title = "When they write";
     const inComments = rule.triggers.includes("comment");
-    body = field("When someone writes", `<input data-rule="keywords" value="${esc(rule.keywords)}" autocomplete="off">`)
+    body = numbersHtml() + field("When someone writes", `<input data-rule="keywords" value="${esc(rule.keywords)}" autocomplete="off">`)
       + `<p class="hint">${esc(t("Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything."))}</p>`
       + `<fieldset><legend>${esc(t("Where"))}</legend>${[["comment", "Comments"], ["message", "Direct messages"], ["story", "Story replies"]].map(([value, label]) => `<label class="check"><input type="checkbox" data-trigger="${value}"${rule.triggers.includes(value) ? " checked" : ""}>${esc(t(label))}</label>`).join("")}</fieldset>`
       + (inComments ? field("Also reply in public", `<input data-rule="publicReply" maxlength="300" value="${esc(rule.publicReply)}" placeholder="${esc(t("Sent! Check your messages."))}">`)

@@ -1,7 +1,7 @@
 import { raw } from "hono/html";
 import { type Child, createContext, useContext } from "hono/jsx";
 import { LANGUAGES, type Language, type Message, type Text, type Vars, template, translate, translateSaved } from "./i18n";
-import type { Stats } from "./stats";
+import type { RuleNumbers, Stats } from "./stats";
 import type { Flow } from "./flow";
 import type { Rule, RuleErrors, RuleInput, Trigger } from "./rules";
 
@@ -136,12 +136,24 @@ function Field({ name, label, hint, error, children }: { name: string; label: st
 const described = (name: string, error?: string) => ({ "aria-describedby": `${name}-hint${error ? ` ${name}-error` : ""}`, "aria-invalid": error ? ("true" as const) : undefined });
 
 type Media = { id: string; caption: string; image: string | null }[];
-export function RuleForm({ rule, id, errors, media, ...shell }: Shell & { rule: Partial<RuleInput>; id?: number; errors: RuleErrors; media: Media }) {
+const Numbers = ({ numbers: { sent, people, failed } }: { numbers: RuleNumbers }) => (
+  <section class="sheet">
+    <h2>{t("Last 30 days")}</h2>
+    <dl class="numbers">
+      <div><dt>{t("Messages sent")}</dt><dd>{num(sent)}</dd></div>
+      <div><dt>{t("People")}</dt><dd>{num(people)}</dd></div>
+      {failed > 0 && <div><dt>{t("Not delivered")}</dt><dd>{num(failed)}</dd></div>}
+    </dl>
+  </section>
+);
+
+export function RuleForm({ rule, id, errors, media, numbers, ...shell }: Shell & { rule: Partial<RuleInput>; id?: number; errors: RuleErrors; media: Media; numbers?: RuleNumbers }) {
   const posts = rule.mediaId && !media.some((item) => item.id === rule.mediaId) ? [{ id: rule.mediaId, caption: t("The post chosen before"), image: null }, ...media] : media;
   return (
     <Panel title={t(id ? "Edit rule" : "New rule")} current="/rules" {...shell}>
       <h1>{t(id ? "Edit rule" : "New rule")}</h1>
       {Object.keys(errors).length > 0 && <p class="notice bad" role="alert">{t("The rule was not saved. Fix the fields marked below.")}</p>}
+      {numbers && numbers.sent + numbers.failed > 0 && <Numbers numbers={numbers} />}
       <div class="editor">
         <form method="post" action={id ? `/rules/${id}` : "/rules"} class="sheet" data-rule-form data-anything={t("Anything")}>
           <Field name="keywords" label={t("When someone writes")} hint={t("Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.")} error={errors.keywords}>
@@ -439,19 +451,19 @@ export function SetupPage({ origin, error, contactEmail, verifyToken, lastEventA
 const EDITOR_TEXTS = [
   "1 hour", "{count} hours", "{count} sent", "{count} tapped", "A button goes nowhere. Connect it or remove it.", "Add button", "Add step", "After", "Also reply in public",
   "Any post", "Button", "Button text", "Close", "Comments", "Connect the first message.", "Connected", "Continues the flow", "Delete step", "Direct messages", "Done", "Empty message", "End",
-  "How it would look", "How long", "Instagram only allows messages within 24 hours of their last reply.", "Link", "Loose step: connect it or delete it.",
-  "May not arrive: first the person has to tap a button.", "Message", "New flow", "No caption", "Opens a link", "Remove button", "Remove connection", "Send a message", "Sent! Check your messages.",
-  "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "That would go around forever.",
+  "How it would look", "How long", "Last 30 days", "Instagram only allows messages within 24 hours of their last reply.", "Link", "Loose step: connect it or delete it.",
+  "May not arrive: first the person has to tap a button.", "Message", "Messages sent", "New flow", "No caption", "Not delivered", "Opens a link", "People", "People: {count}", "Remove button", "Remove connection", "Send a message", "Sent! Check your messages.",
+  "Separate keywords with commas. Capitals and accents do not matter. Use * to answer everything.", "Story replies", "Tapped a button", "That would go around forever.",
   "The flow was not saved. Fix the steps marked in red.", "The link must start with https://", "Then", "Wait", "When someone writes", "When tapped", "When they write", "Where", "Which post",
   "Write the button text.", "Write the message.",
 ] satisfies Text[];
 
-type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; arrange: boolean; unsaved: boolean; error?: Text };
-export function FlowPage({ rule, id, media, counts, arrange, unsaved, error }: FlowPageProps) {
+type FlowPageProps = { rule: Partial<RuleInput> & { flow: Flow }; id?: number; media: Media; counts: Record<string, number>; numbers: RuleNumbers; arrange: boolean; unsaved: boolean; error?: Text };
+export function FlowPage({ rule, id, media, counts, numbers, arrange, unsaved, error }: FlowPageProps) {
   const known = !rule.mediaId || media.some((item) => item.id === rule.mediaId);
   const data = {
     rule: { keywords: rule.keywords?.join(", ") ?? "", triggers: rule.triggers ?? ["comment"], publicReply: rule.publicReply ?? "", mediaId: rule.mediaId ?? "" },
-    flow: rule.flow, counts, arrange, unsaved, error,
+    flow: rule.flow, counts, numbers, arrange, unsaved, error,
     media: [...(known ? [] : [{ id: rule.mediaId, caption: t("The post chosen before") }]), ...media.map(({ id, caption }) => ({ id, caption }))],
     texts: Object.fromEntries([...EDITOR_TEXTS, ...(error ? [error] : [])].map((text) => [text, template(useContext(PageLanguage), text)])),
   };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { countDays, loadStats } from "../src/stats";
+import { countDays, loadStats, ruleNumbers } from "../src/stats";
 import { restoreFetch, rule, setup } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -47,4 +47,22 @@ test("the page shows the charts with a table, and none when there is nothing", a
   expect(page).toContain("See the numbers");
   expect(page).not.toContain("<b>x</b>");
   expect(page).not.toContain("style="); // the page's own security policy blocks inline styles
+});
+test("one rule's numbers count each person once and leave other rules out", async () => {
+  await t.json("/api/rules", "POST", rule());
+  await t.json("/api/rules", "POST", rule({ keywords: "other" }));
+  add(1, { person_id: "a" }); add(2, { person_id: "a" }); add(3, { person_id: "b" }); add(4, { person_id: "c", status: "failed" });
+  add(1, { person_id: "a", kind: "tap", via: "ask:yes" }); add(1, { person_id: "a", kind: "tap", via: "more:yes", status: "scheduled" });
+  add(1, { person_id: "z", rule_id: 2 });
+  expect(await ruleNumbers(t.env, 1)).toEqual({ sent: 4, people: 2, tapped: 1, failed: 1 });
+  expect(await ruleNumbers(t.env, 99)).toEqual({ sent: 0, people: 0, tapped: 0, failed: 0 });
+});
+test("a rule's page shows its numbers only once there are some", async () => {
+  await t.json("/api/rules", "POST", rule());
+  const page = async () => (await t.admin("/rules/1")).text();
+  expect(await page()).not.toContain('class="numbers"');
+  add(1, { person_id: "a" }); add(2, { person_id: "a" });
+  expect(await page()).toContain("<dt>Messages sent</dt><dd>2</dd>");
+  expect(await page()).toContain("<dt>People</dt><dd>1</dd>");
+  expect(await (await t.admin("/rules/new")).text()).not.toContain('class="numbers"');
 });
