@@ -1,7 +1,7 @@
 import { KEEP_CONTACTS, saveContacts, touchContact } from "./contacts";
-import { continuesAlone, nextMessage } from "./flow";
+import { continuesAlone, nextStop } from "./flow";
 import type { Text } from "./i18n";
-import { type Content, TOKEN_REJECTED, type Tap, parseEvents, parseTaps, parseWriters, readOutcome, sendPublicReply, sendReply, tokenAccepted } from "./meta";
+import { type Content, TOKEN_REJECTED, type Tap, parseEvents, parseTaps, parseWriters, readFollow, readOutcome, sendPublicReply, sendReply, tokenAccepted } from "./meta";
 import { type Rule, getRule, listRules, matchRule } from "./rules";
 import { type Connection, type Env, type SendJob, getSetting, loadConnection, setSetting } from "./store";
 
@@ -36,7 +36,7 @@ export async function receive(env: Env, connection: Connection, payload: unknown
   for (const event of incoming) {
     const match = matchRule(rules, event);
     if (!match) continue;
-    const first = match.rule.flow && nextMessage(match.rule.flow, "start", "next");
+    const first = match.rule.flow && nextStop(match.rule.flow, "start", "next");
     if (match.rule.flow && !first) continue;
     // Comments: once a day per person and rule. Someone who writes again by DM expects an answer, so there
     // the pause only breaks loops with other bots; "*" would answer every line of a chat, so it waits a day too.
@@ -93,10 +93,10 @@ async function receiveTap(env: Env, tap: Tap, now: number): Promise<void> {
   await touchContact(env, tap.personId, now);
 }
 
-// Saves and queues the message that comes after a step. The event id names the step's row and the exit, so doing
+// Saves and queues what comes after a step. The event id names the step's row and the exit, so doing
 // it again, after a second tap or an interrupted run, never sends it twice.
 async function follow(env: Env, rule: Rule, from: Send, exit: string, kind: "tap" | "flow", windowAt: number | null): Promise<void> {
-  const next = rule.flow && nextMessage(rule.flow, from.node, exit);
+  const next = rule.flow && nextStop(rule.flow, from.node, exit);
   if (!next) return;
   const now = Date.now();
   const eventId = `flow:${from.id}:${exit}`;
@@ -187,14 +187,32 @@ async function deliver(env: Env, connection: Connection, sendId: number): Promis
   ).bind(Date.now(), sendId).first();
   if (!taken) return "done";
 
+  // Deleted while this was being sent, and then put back to wait.
+  if (!send.person_id) return finish("stopped", "The contact was deleted." satisfies Text);
   if (!rule?.enabled) return fail("The rule was turned off or deleted before this was sent.");
-  const content = contentOf(rule, send);
-  if (!content) return fail("The flow changed before this step.");
   if (send.window_at && Date.now() - send.window_at > DAY) return fail("More than 24 hours passed since their last reply, and Instagram no longer allows this.");
   if (Date.now() - (send.due_at ?? send.created_at) > (send.comment_id ? 3 * DAY : DAY)) return fail("It waited too long, and Instagram no longer allows this reply.");
 
+  // Conditions are answered now, not when the row was saved, so a wait before one counts. The row moves on to what
+  // the answer leads to: it is still one row for one message. Only a scheduled row carries a note from before.
+  let note: string | null = send.status === "scheduled" ? send.reason : null;
+  while (rule.flow?.nodes[send.node]?.type === "follows") {
+    const follow = await readFollow(connection, send.person_id);
+    if (follow === "limited") return finish("waiting", "Instagram asked to slow down. KeyReply will try again." satisfies Text);
+    note = follow.note;
+    const next = nextStop(rule.flow, send.node, follow.exit);
+    if (!next) return fail("The flow changed before this step.");
+    send.node = next.node;
+    const dueAt = next.hours ? Date.now() + next.hours * HOUR : null;
+    await env.DB.prepare("UPDATE sends SET node = ?, due_at = COALESCE(?, due_at), status = ?, reason = ?, updated_at = ? WHERE id = ?")
+      .bind(send.node, dueAt, dueAt ? "scheduled" : "sending", dueAt ? note : null, Date.now(), sendId).run();
+    if (dueAt) return dueAt;
+  }
+  const content = contentOf(rule, send);
+  if (!content) return fail("The flow changed before this step.");
+
   const outcome = readOutcome(await sendReply(connection, content, { personId: send.person_id, commentId: send.comment_id }));
-  await finish(outcome.status, outcome.reason);
+  await finish(outcome.status, outcome.reason ?? note);
   if (outcome.reconnect) await setSetting(env, "connection_error", outcome.reason);
   if (outcome.status !== "sent") return outcome.status;
 

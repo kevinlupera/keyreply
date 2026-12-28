@@ -19,6 +19,7 @@ const hours = (count) => (Number(count) === 1 ? t("1 hour") : t("{count} hours",
 
 // ---------- drawing ----------
 function exitName(id, exit) {
+  if (flow.nodes[id]?.type === "follows") return t(exit === "yes" ? "Yes" : "No");
   if (exit !== "next") return flow.nodes[id].buttons.find((button) => button.id === exit).label || t("Button");
   return t(id === "start" ? "Then" : "After");
 }
@@ -28,6 +29,7 @@ function cardHtml(id, problem) {
     ? [t("When they write"), `<span class="word">${esc(rule.keywords || "…")}</span>`]
     : node.type === "wait"
       ? [t("Wait"), esc(hours(node.hours))]
+      : node.type === "follows" ? [t("Condition"), esc(t("Follows you?"))]
       : [t("Send a message"), `<span class="say">${esc(node.text || t("Write the message."))}${node.buttons.filter((button) => button.url !== undefined).map((button) => `<span class="say-link">${esc(button.label || t("Button"))}</span>`).join("")}</span>`];
   const sent = data.counts[id] ? `<span class="count">${esc(t("{count} sent", data.counts[id]))}</span>` : "";
   const flag = problem ? `<span class="flag${problem.error ? "" : " soft"}">${esc(t(problem.text))}</span>` : "";
@@ -195,9 +197,10 @@ function connect(id, exit, to) {
 function addStep(type, from, exit, at) {
   const id = uid(), after = next(from, exit), origin = nodeOf(from);
   const [x, y] = at ?? [origin.x + 340, origin.y + 40 * exits(flow.nodes[from]).indexOf(exit)];
-  flow.nodes[id] = { ...(type === "message" ? { type, text: "", buttons: [] } : { type, hours: 2 }), x, y };
+  const fields = { message: { text: "", buttons: [] }, wait: { hours: 2 }, follows: {} }[type];
+  flow.nodes[id] = { type, ...fields, x, y };
   flow.wires[`${from}:${exit}`] = id;
-  if (after) flow.wires[`${id}:next`] = after; // goes in between
+  if (after) flow.wires[`${id}:${exits(flow.nodes[id])[0]}`] = after; // goes in between
   closeMenu();
   update();
   openPanel(id);
@@ -220,7 +223,7 @@ function openMenu(id, exit, x, y, at) {
   const box = stage.getBoundingClientRect();
   menu = document.createElement("div");
   menu.className = "menu";
-  menu.innerHTML = `<button type="button" class="button quiet" data-add="message">${esc(t("Send a message"))}</button><button type="button" class="button quiet" data-add="wait">${esc(t("Wait"))}</button>`;
+  menu.innerHTML = `<button type="button" class="button quiet" data-add="message">${esc(t("Send a message"))}</button><button type="button" class="button quiet" data-add="wait">${esc(t("Wait"))}</button><button type="button" class="button quiet" data-add="follows">${esc(t("Check if they follow you"))}</button>`;
   menu.addEventListener("click", (event) => {
     const type = event.target.closest("[data-add]")?.dataset.add;
     if (type) addStep(type, id, exit, at);
@@ -259,6 +262,9 @@ function openPanel(id) {
       + `<fieldset><legend>${esc(t("Where"))}</legend>${[["comment", "Comments"], ["message", "Direct messages"], ["story", "Story replies"]].map(([value, label]) => `<label class="check"><input type="checkbox" data-trigger="${value}"${rule.triggers.includes(value) ? " checked" : ""}>${esc(t(label))}</label>`).join("")}</fieldset>`
       + (inComments ? field("Also reply in public", `<input data-rule="publicReply" maxlength="300" value="${esc(rule.publicReply)}" placeholder="${esc(t("Sent! Check your messages."))}">`)
         + field("Which post", `<select data-rule="mediaId">${option("", t("Any post"), rule.mediaId)}${data.media.map((item) => option(item.id, item.caption.slice(0, 60) || t("No caption"), rule.mediaId)).join("")}</select>`) : "");
+  } else if (node.type === "follows") {
+    title = "Follows you?";
+    body = `<p class="hint">${esc(t("Instagram only says if someone follows you after they have written to you or tapped a button. If it does not say, they take the No path. After a comment, ask with a button first."))}</p>`;
   } else if (node.type === "wait") {
     title = "Wait";
     body = field("How long", `<select data-node-field="hours">${WAITS.map((count) => option(count, hours(count), node.hours)).join("")}</select>`);
@@ -342,6 +348,18 @@ function tryIt() {
     if (node.type === "wait") {
       add("aside", `${t("Wait")}: ${hours(node.hours)}`);
       return go(next(id, "next"));
+    }
+    if (node.type === "follows") {
+      const choice = add("aside", t("Follows you?"));
+      for (const [exit, label] of [["yes", "Follows"], ["no", "Does not follow"]]) {
+        const element = Object.assign(document.createElement("button"), { type: "button", className: "bubble-button", textContent: t(label) });
+        element.addEventListener("click", () => {
+          choice.querySelectorAll("button").forEach((other) => (other.disabled = true));
+          go(next(id, exit));
+        });
+        choice.append(element);
+      }
+      return;
     }
     const bubble = add("ours", node.text || t("Empty message"));
     for (const button of node.buttons) {
